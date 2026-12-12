@@ -12,6 +12,7 @@ SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 INSTALL_DIR="/opt/airprint-linux"
 PORT="${AIRPRINT_PORT:-8088}"
 SKIP_CAPT="${SKIP_CAPT:-0}"
+SKIP_CARPS="${SKIP_CARPS:-0}"
 
 echo "=== [1/6] Cập nhật APT & cài CUPS + Avahi AirPrint + Driver đa hãng ==="
 export DEBIAN_FRONTEND=noninteractive
@@ -54,9 +55,12 @@ fi
 echo "=== [2/6] Cấu hình CUPS mạng LAN (:631) & Avahi AirPrint ==="
 bash "${SRC_DIR}/scripts/configure-cups.sh"
 
-echo "=== [3/6] Cài đặt Canon CAPT driver (LBP2900/3000/3010/3300/6000) ==="
+echo "=== [3/6] Cài đặt Canon CAPT (LBP2900/3000/3010) & Canon CARPS (MF3110/3220/3240) ==="
 if [[ "${SKIP_CAPT}" != "1" ]]; then
   bash "${SRC_DIR}/scripts/install-captdriver.sh" || echo "Cảnh báo: không thể biên dịch captdriver (vẫn tiếp tục cài Web UI)."
+fi
+if [[ "${SKIP_CARPS}" != "1" ]]; then
+  bash "${SRC_DIR}/scripts/install-carps.sh" || echo "Cảnh báo: không thể biên dịch carps-cups (vẫn tiếp tục cài Web UI)."
 fi
 
 echo "=== [4/6] Cài đặt AirPrint Linux Web UI, Scanner & USB Auto-PnP vào ${INSTALL_DIR} ==="
@@ -79,11 +83,13 @@ AIRPRINT_HOST=0.0.0.0
 AIRPRINT_PORT=${PORT}
 AIRPRINT_MAX_UPLOAD_MB=100
 AIRPRINT_AUTO_ADD=1
+AIRPRINT_AUTO_UPDATE=1
 AIRPRINT_GADGET_PRINTER=
 AIRPRINT_GADGET_RAW=0
 EOF
-elif ! grep -q '^AIRPRINT_AUTO_ADD=' /etc/default/airprint-linux; then
-  printf '\nAIRPRINT_AUTO_ADD=1\n' >> /etc/default/airprint-linux
+else
+  grep -q '^AIRPRINT_AUTO_ADD=' /etc/default/airprint-linux || printf '\nAIRPRINT_AUTO_ADD=1\n' >> /etc/default/airprint-linux
+  grep -q '^AIRPRINT_AUTO_UPDATE=' /etc/default/airprint-linux || printf 'AIRPRINT_AUTO_UPDATE=1\n' >> /etc/default/airprint-linux
 fi
 
 echo "=== [5/6] Cài đặt dịch vụ systemd ==="

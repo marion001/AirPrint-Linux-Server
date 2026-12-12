@@ -44,6 +44,7 @@ Includes **CUPS + Avahi AirPrint/mDNS**, **USB Plug-and-Play auto-setup (`udev`)
   - **2-Sided ID Card Composer (ID-1 `85.6 × 54 mm`):** Upload front & back photos, arrange at true physical scale on A4 in the browser, and print with one click.
   - **One-click IPP URL copy** (works over plain HTTP LAN as well as HTTPS) for Windows setup.
   - Live hardware telemetry (CPU temperature, RAM, disk, uptime, `lsusb`, systemd service health, and live `journalctl` logs).
+- **Automatic GitHub Online Updates (`version.json`):** Checks `marion001/AirPrint-Linux-Server` every 12 hours (or on demand in the **System & OTG** tab) to pull new printer auto-matching rules, scripts, and Web UI updates safely (validating Python syntax before applying and keeping all CUPS printers & settings intact; toggle via `AIRPRINT_AUTO_UPDATE=1/0`).
 - **Optional Simultaneous USB + Wi-Fi Printing (`g_printer`):** On boards with a Linux USB Device Controller (`/sys/class/udc/*` such as Amlogic S905W, Orange Pi Zero 2W/3/PC, Raspberry Pi Zero/4), enabling `airprint-usb-gadget` exposes the board's OTG port as a virtual USB printer for your PC while merging USB and Wi-Fi print jobs safely through the CUPS queue.
 
 ---
@@ -65,7 +66,9 @@ Because AirPrint Linux runs the full native CUPS filter pipeline on Linux, it su
 
 | Driver Stack | Package / Source | Protocol | Supported Brands & Representative Models |
 |---|---|---|---|
-| **Canon CAPT (`captdriver`)** | Built natively from `mounaiban/captdriver` (`rastertocapt` + `canon-lbp.drv`) | CAPT / Hi-SCoA | **Canon Laser Shot / i-SENSYS:** `LBP2900`, `LBP2900B`, `LBP3000`, `LBP3010`, `LBP3018`, `LBP3050` *(see [Extending Drivers](#how-to-add-new-drivers--extend-the-project) for additional CAPT forks like `LBP3100`/`LBP6000`)* |
+| **Canon CAPT (`captdriver`)** | Built natively from `mounaiban/captdriver` (`rastertocapt` + `canon-lbp.drv`) | CAPT / Hi-SCoA | **Canon Laser Shot / i-SENSYS:** `LBP2900`, `LBP2900B`, `LBP3000`, `LBP3010`, `LBP3018`, `LBP3050` *(see [Extending Drivers](#how-to-add-new-drivers--extend-the-project) for additional CAPT forks)* |
+| **Canon CARPS (`carps-cups`)** | Built natively from `ondrej-zary/carps-cups` (`rastertocarps` + PPDs) | CARPS v1 (GPL-2.0) | **Canon imageCLASS / LaserBase:** `MF3110`, `MF3220`, `MF3240`, `MF5630`, `MF5650`, `MF5730`, `MF5750`, `MF5770`, `D320`, `D340`, `D383`, `PC-D320/D340`, `LBP-1120` (CARPS) |
+| **Canon UFR II / UFRII LT (`cnrdrvcups-ufr2`)** | Official Canon Linux `.deb` (`arm64` / `amd64`) via [`install-canon-ufrii.sh`](scripts/install-canon-ufrii.sh) + SANE `sane-pixma` | UFR II / UFRII LT / CARPS2 | **Canon imageCLASS / i-SENSYS:** **`MF4122` (`04a9:26a3`, scan works out-of-the-box via SANE `pixma`)**, `MF4120/4140/4150`, `MF3010`, `MF4410/4450`, `MF4720`, `MF244dw`, `LBP6030`, `LBP6230dn`, `LBP151dw` |
 | **HP ZjStream / XQX / QPDL / LAVA / HiPERC (`foo2zjs`)** | `printer-driver-foo2zjs` | ZjStream, XQX, QPDL, LAVA, HBPL, HiPERC | **HP LaserJet:** `1000`, `1005`, `1018`, `1020`, `P1005`, `P1006`, `P1007`, `P1008`, `P1505`, `M1005`, `M1120`, **`P1102`**, **`P1102w`**, `P1566`, `P1606dn`, `M1132`, `M1212nf`, `CP1025`, `CP1025nw`, `M12a` · **Konica Minolta** `magicolor 2300/2430/2530` · **Oki** `C301/C310/C510` · **Ricoh** `SP 100/112/200` · **Lexmark** `C500` · **Xerox** `Phaser 6110/6115` |
 | **Brother Laser GDI (`brlaser`)** | `printer-driver-brlaser` | Brother PJL / RLE | **Brother Mono Laser:** `HL-1110/1111/1112`, `HL-1200/1201/1210W`, `HL-2030/2140/2240D/2270DW`, `HL-L2300D/L2320D/L2321D/L2340DW/L2360D`, `DCP-1510/1600/1601/1610W/7030/7055/7065DN/L2500D/L2520D/L2540DW`, `MFC-7360N/7860DW/L2700DW` |
 | **Samsung / Xerox / Dell / Toshiba (`SpliX`)** | `printer-driver-splix` | SPL2 / SPLc / QPDL | **Samsung:** `ML-1510/1520/1610/1630/1640/1660/1665/1670/1710/1740/1860/1865/2010/2150/2160/2165/2250/2510/2525/2580/2850/3050`, `SL-M2020/M2070`, `SCX-3200/3400/4200/4300/4500/4600`, `CLP-300/310/315/320/325/360/600` · **Xerox Phaser:** `3117/3122/3124/3140/3150/3160/6110` · **Dell** `1100/1110` · **Toshiba** `e-STUDIO 180S` |
@@ -78,6 +81,11 @@ Because AirPrint Linux runs the full native CUPS filter pipeline on Linux, it su
 | **Standard Office & Driverless** | `cups-filters` (`everywhere` / `generic`) | IPP Everywhere, PCL 5/5e/6, PostScript, PDF | Any modern USB/LAN printer supporting **IPP Everywhere / AirPrint / PCL5 / PostScript / BR-Script / KPDL** (HP, Brother, Kyocera, Ricoh, Xerox, Canon, Pantum, Lexmark) |
 | **Thermal Receipt & Shipping Labels** | CUPS `Raw Queue` or Vendor PPD | TSPL, ZPL, EPL2, CPCL, EZPL, ESC/POS | **Xprinter** (`XP-420B/470B/350B/80C/58IIH`), **Zebra** (`ZD220/GK420/LP2844`), **TSC**, **HPRT**, **Rongta**, **Gprinter**, **Godex**, **Epson TM-T82/T88** |
 
+> **Note for Canon imageCLASS MF4122 (`04a9:26a3`) & UFR II / UFRII LT printers:**
+> - **Scanning** works **out of the box** via SANE (`sane-pixma`) — plug in USB and scan/AirScan immediately.
+> - **Printing** requires Canon's official Linux UFR II `.tar.gz` driver (has native `arm64` & `amd64` `.deb` packages). Download it from Canon Support and run:
+>   `sudo bash /opt/airprint-linux/scripts/install-canon-ufrii.sh /path/to/linux-UFRII-drv-*.tar.gz`
+>
 > **Note for HP LaserJet Pro P1102 / P1102w / P1566 / M1132:** If your printer still exposes the virtual *HP Smart Install* CD-ROM drive instead of a USB printer interface, plug it into a Windows PC **once** and disable Smart Install using HP's official `SIUtility.exe`.
 >
 > **Note for HP XQX models requiring `.dl` firmware (`1018`, `1020`, `P1005`, `P1006`, `P1007`, `P1008`, `P1505`):** Download the printer's firmware once via `sudo getweb p1006` (replace `p1006` with your model) so `foo2zjs` udev rules auto-load it on USB plug-in.
@@ -165,23 +173,45 @@ docker compose down
 - **Windows 10 / 11:** Click **Copy IPP** on the Web UI to copy `http://<SERVER-IP>:631/printers/<QueueName>` → **Settings → Bluetooth & devices → Printers & scanners → Add manually → Select a shared printer by name** → paste the IPP URL (uses built-in *Microsoft IPP Class Driver*).
 - **Any Browser (`EN | VI` toggle in top bar):** Drag & drop PDF/images onto `http://<SERVER-IP>:8088` to print, or open the **Scan & Copy** tab to scan to JPEG/PNG/PDF and run **1-Click Photocopy**.
 
-### 4. Simultaneous USB + Wi-Fi Printing (Linux USB Printer Gadget)
+### 4. Simultaneous USB + Wi-Fi Printing (Linux USB Printer Gadget `g_printer`)
 
-If your SBC has a USB OTG port with a Linux Device Controller (check with `ls /sys/class/udc`, e.g., `c9100000.usb` on Amlogic S905W):
+Turn your Armbian TV Box or SBC into a **virtual USB printer plugged directly into your PC** while continuing to serve **AirPrint / Wi-Fi** on the same physical printer — all jobs merge safely through CUPS with zero USB cable swapping or hardware USB switches.
 
-```bash
-# Enable the virtual USB printer gadget (/dev/g_printer0 -> CUPS queue)
-sudo systemctl enable --now airprint-usb-gadget
-```
+#### Hardware Prerequisite & +5V VBUS Safety Warning
 
-- Connect the board's **USB Host** port to the physical printer.
-- Connect the board's **USB OTG** port to your PC — Windows/Linux sees a standard USB printer (`AirPrint Linux USB Bridge`).
-- Both USB print jobs from the PC and Wi-Fi AirPrint jobs enter the same CUPS spooler cleanly without USB contention.
-- To pin the gadget to a specific CUPS printer or switch to raw pass-through, edit `/etc/default/airprint-linux`:
-  ```ini
-  AIRPRINT_GADGET_PRINTER=Canon_LBP2900
-  AIRPRINT_GADGET_RAW=0   # Set to 1 if Windows sends printer-native data (e.g., Canon CAPT / thermal raw)
-  ```
+> **CRITICAL SAFETY WARNING (USB-A to USB-A Male Cable):**
+> Many Android TV Boxes (Amlogic S905W/S905X, Rockchip, Allwinner) supply `+5V` directly on their USB OTG port even when powered by their own 5V DC adapter. **Never connect an unmodified 4-wire USB-A-to-USB-A cable directly between an active TV Box and a PC** — shorting two live 5V power rails together can cause reboots or burn USB power ICs!
+>
+> **Safe cable setup:** Use a **3-wire data-only USB-A cable** (cut the red `+5V` wire, or place a tiny strip of Kapton/electrical tape over the outer `+5V` pin on one USB-A plug — leaving only **GND, D+, and D-** connected). Keep the TV Box powered by its own 5V power adapter.
+
+#### Step-by-Step Setup
+
+1. **Check OTG UDC hardware support:**
+   ```bash
+   ls /sys/class/udc
+   # Example output on Amlogic S905W: c9100000.usb
+   ```
+   *(If empty, your board has no Linux USB Device Controller or its Device Tree locks the port to `host` mode.)*
+2. **Wire the two ports properly:**
+   - **USB Host port** (normal USB port) → connect to the **physical printer** (Canon LBP2900, HP P1102, etc.).
+   - **USB OTG port** *(usually the ROM-flashing port used for USB Burning Tool)* → connect the **+5V-isolated USB-A-to-A cable** to your **Windows / Linux PC**.
+3. **Enable the USB Gadget bridge** via the Web UI (**System & OTG → Start USB Gadget**) or via CLI:
+   ```bash
+   sudo systemctl enable --now airprint-usb-gadget
+   ls -l /dev/g_printer0
+   ```
+4. **Install the virtual USB printer driver on Windows:**
+   - **Mode A — `AIRPRINT_GADGET_RAW=0` *(Default & Recommended for Canon LBP2900 and all CUPS printers)*:**
+     - Windows detects a new USB printer (`AirPrint Linux USB Bridge` on port `USB001`).
+     - Assign any built-in PostScript driver (e.g., **Microsoft → MS Publisher Color Printer** or **HP → HP LaserJet PostScript / Generic PostScript**).
+     - Windows sends standard PostScript over USB → `usb_gadget_daemon.py` submits it to CUPS → CUPS renders it properly via `captdriver`/`foo2zjs`/`brlaser` alongside Wi-Fi AirPrint jobs.
+   - **Mode B — `AIRPRINT_GADGET_RAW=1` *(Optional for 1-way printers only)*:**
+     - Toggle **Mode: Raw Direct (`RAW=1`)** on the Web UI (or edit `/etc/default/airprint-linux`) if you want Windows to use the manufacturer's native driver directly for **unidirectional** printers (HP P1102, Brother, thermal label printers). **Do not use `RAW=1` for bidirectional Canon LBP2900 (CAPT).**
+5. **Pin a specific target printer (optional)** in `/etc/default/airprint-linux`:
+   ```ini
+   AIRPRINT_GADGET_PRINTER=Canon_LBP2900
+   AIRPRINT_GADGET_RAW=0
+   ```
 
 ### 5. Service Management & Configuration
 
@@ -191,6 +221,7 @@ AIRPRINT_HOST=0.0.0.0
 AIRPRINT_PORT=8088
 AIRPRINT_MAX_UPLOAD_MB=100
 AIRPRINT_AUTO_ADD=1
+AIRPRINT_AUTO_UPDATE=1
 AIRPRINT_GADGET_PRINTER=
 AIRPRINT_GADGET_RAW=0
 ```
@@ -298,6 +329,7 @@ AirPrint-Linux-Server/
 ├── README.vi.md                     # Vietnamese documentation
 ├── LICENSE                          # GNU GPL-3.0-or-later
 ├── VERSION                          # Release version (DD/MM/YYYY)
+├── version.json                     # Online GitHub update manifest (checked by Web UI)
 ├── install.sh                       # Universal 1-command installer
 ├── uninstall.sh                     # Clean uninstaller
 ├── app/
@@ -308,6 +340,9 @@ AirPrint-Linux-Server/
 │   ├── configure-cups.sh            # Enables LAN CUPS :631, AirPrint & Avahi eSCL
 │   ├── auto-add-usb-printer.py      # USB Plug-and-Play auto PPD matcher & lpadmin hook
 │   ├── install-captdriver.sh        # Native compiler for Canon CAPT (rastertocapt + PPDs)
+│   ├── install-carps.sh             # Native compiler for Canon CARPS (rastertocarps + PPDs)
+│   ├── install-canon-ufrii.sh       # Helper for official Canon UFR II / UFRII LT (MF4122, LBP6030...)
+│   ├── self-update.py               # GitHub online updater (checks version.json & validates before applying)
 │   ├── usb-gadget-bridge.sh         # Configures Linux g_printer OTG gadget module
 │   └── build-deb.sh                 # Builds Architecture: all .deb package into dist/
 ├── udev/

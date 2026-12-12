@@ -20,6 +20,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && find . -type f -name '*.ppd' -exec cp -f {} /usr/share/cups/model/captdriver/ \; \
     && find . -type f -name '*.drv' -exec ppdc -d /usr/share/cups/model/captdriver {} \; \
     && rm -rf /tmp/captdriver \
+    && git clone --depth 1 https://github.com/ondrej-zary/carps-cups.git /tmp/carps-cups \
+    && cd /tmp/carps-cups && make -j"$(nproc)" \
+    && install -Dm755 rastertocarps /usr/lib/cups/filter/rastertocarps \
+    && mkdir -p /usr/share/cups/model/carps \
+    && find . -type f -name '*.ppd' -exec cp -f {} /usr/share/cups/model/carps/ \; \
+    && (find . -type f -name '*.drv' -exec ppdc -d /usr/share/cups/model/carps {} \; || true) \
+    && rm -rf /tmp/carps-cups \
     && apt-get purge -y git build-essential autoconf automake libcups2-dev \
     && apt-get autoremove -y && rm -rf /var/lib/apt/lists/*
 

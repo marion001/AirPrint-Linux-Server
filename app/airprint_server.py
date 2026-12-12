@@ -78,6 +78,17 @@ _SCANNER_CACHE: dict = {"ts": 0.0, "devices": []}
 _ESCL_JOBS: dict[str, dict] = {}
 _ESCL_LOCK = threading.Lock()
 _ESCL_UUID = str(uuid.uuid5(uuid.NAMESPACE_DNS, f"airprint-linux-escl-{socket.gethostname()}"))
+_UPDATE_LOCK = threading.Lock()
+_UPDATE_STATE: dict = {
+    "current": VERSION,
+    "latest": "",
+    "update_available": False,
+    "notes": "",
+    "source_url": "https://raw.githubusercontent.com/marion001/AirPrint-Linux-Server/main/version.json",
+    "checked_at": "",
+    "busy": False,
+    "error": "",
+}
 
 
 def read_env_flag(key: str, default: str = "1") -> str:
@@ -236,8 +247,12 @@ def get_system_info() -> dict:
         },
         "udc": udcs,
         "gadget_ready": gadget_dev,
+        "gadget_raw": read_env_flag("AIRPRINT_GADGET_RAW", "0") in ("1", "true", "yes", "on"),
         "usb_devices": usb_devices,
         "auto_add": read_env_flag("AIRPRINT_AUTO_ADD", "1") not in ("0", "false", "no", "off"),
+        "auto_update": read_env_flag("AIRPRINT_AUTO_UPDATE", "1") not in ("0", "false", "no", "off"),
+        "update_available": bool(_UPDATE_STATE.get("update_available")),
+        "latest_version": _UPDATE_STATE.get("latest") or "",
         "sane_installed": shutil.which("scanimage") is not None,
         "scan_busy": SCAN_BUSY,
         "escl_url": f"http://{get_primary_ip()}:{PORT}/eSCL",
@@ -403,6 +418,10 @@ def search_drivers(query: str) -> list[dict]:
             score = matched * 10
             if "capt" in hay and "lbp" in query.lower():
                 score += 15
+            if "carps" in hay and any(k in query.lower() for k in ("mf31", "mf32", "mf56", "mf57", "d320", "d340", "carps")):
+                score += 20
+            if any(k in hay for k in ("cnrcups", "mf4100", "ufr")) and any(k in query.lower() for k in ("mf41", "canon", "ufr", "lbp6030")):
+                score += 20
             if "brlaser" in hay and "brother" in query.lower():
                 score += 15
             if "everywhere" in hay:
@@ -638,6 +657,57 @@ def run_auto_pnp(force: bool = True, delay: float = 0.0) -> dict:
     return {"ok": rc == 0, "added": [], "error": err.strip() if rc != 0 else ""}
 
 
+def run_self_update(apply: bool = False, force: bool = False) -> dict:
+    script = SCRIPTS_DIR / "self-update.py"
+    if not script.is_file():
+        return {"ok": False, "error": "self-update.py not found", "current": VERSION}
+    with _UPDATE_LOCK:
+        _UPDATE_STATE["busy"] = True
+        _UPDATE_STATE["error"] = ""
+    try:
+        cmd = [sys.executable, str(script), "--apply" if apply else "--check"]
+        if apply and force:
+            cmd.append("--force")
+        rc, out, err = run_cmd(cmd, timeout=90 if apply else 25)
+        parsed = {}
+        if out.strip():
+            try:
+                parsed = json.loads(out.strip().splitlines()[-1])
+            except json.JSONDecodeError:
+                parsed = {}
+        if not parsed:
+            parsed = {"ok": rc == 0, "current": VERSION, "error": err.strip()}
+        with _UPDATE_LOCK:
+            for k in ("current", "latest", "update_available", "notes", "source_url", "checked_at"):
+                if k in parsed:
+                    _UPDATE_STATE[k] = parsed[k]
+            _UPDATE_STATE["error"] = str(parsed.get("error") or "")
+        return {
+            **parsed,
+            "auto_update": read_env_flag("AIRPRINT_AUTO_UPDATE", "1") not in ("0", "false", "no", "off"),
+        }
+    finally:
+        with _UPDATE_LOCK:
+            _UPDATE_STATE["busy"] = False
+
+
+def update_watcher_loop() -> None:
+    """Periodic GitHub update check (45s after startup, then every 12 hours when idle)."""
+    time.sleep(45.0)
+    while True:
+        try:
+            res = run_self_update(apply=False)
+            auto_on = read_env_flag("AIRPRINT_AUTO_UPDATE", "1") not in ("0", "false", "no", "off")
+            if auto_on and res.get("ok") and res.get("update_available") and not SCAN_BUSY:
+                active_jobs = [j for j in list_jobs() if j.get("state") == "active"]
+                if not active_jobs:
+                    print(f"[auto-update] Applying newer GitHub release {res.get('latest')}...", flush=True)
+                    run_self_update(apply=True, force=False)
+        except Exception as exc:
+            print(f"[auto-update] Check error: {exc}", flush=True)
+        time.sleep(12 * 3600)
+
+
 def escl_capabilities_xml() -> bytes:
     host = socket.gethostname()
     xml = f'''<?xml version="1.0" encoding="UTF-8"?>
@@ -733,6 +803,16 @@ class AirPrintHandler(BaseHTTPRequestHandler):
         if path == "/api/logs":
             n = int((qs.get("n") or ["120"])[0])
             self.send_json({"logs": read_logs(n)})
+            return
+        if path == "/api/update/status":
+            if (qs.get("refresh") or ["0"])[0] in ("1", "true"):
+                res = run_self_update(apply=False)
+                self.send_json(res, 200 if res.get("ok") else 502)
+            else:
+                with _UPDATE_LOCK:
+                    snap = dict(_UPDATE_STATE)
+                snap["auto_update"] = read_env_flag("AIRPRINT_AUTO_UPDATE", "1") not in ("0", "false", "no", "off")
+                self.send_json(snap)
             return
         if path == "/api/scanners":
             force = (qs.get("refresh") or ["0"])[0] in ("1", "true")
@@ -865,6 +945,8 @@ class AirPrintHandler(BaseHTTPRequestHandler):
 
         if path == "/api/printers/add":
             self.handle_add_printer(body)
+        elif path == "/api/printers/rename":
+            self.handle_rename_printer(body)
         elif path == "/api/printers/auto-add":
             res = run_auto_pnp(force=True, delay=0.0)
             self.send_json(res, 200 if res.get("ok") else 500)
@@ -880,6 +962,10 @@ class AirPrintHandler(BaseHTTPRequestHandler):
             self.handle_delete_scan(body)
         elif path == "/api/scans/print":
             self.handle_print_scan(body)
+        elif path == "/api/update/apply":
+            force = bool(body.get("force", False))
+            res = run_self_update(apply=True, force=force)
+            self.send_json(res, 200 if res.get("ok") else 500)
         elif path == "/api/system/action":
             self.handle_system_action(body)
         else:
@@ -1123,7 +1209,74 @@ class AirPrintHandler(BaseHTTPRequestHandler):
         run_cmd(["cupsaccept", name], timeout=5)
         if make_default:
             run_cmd(["lpadmin", "-d", name], timeout=5)
-        self.send_json({"ok": True, "name": name, "message": f"Đã thêm máy in {name} và chia sẻ AirPrint"})
+        self.send_json({"ok": True, "name": name, "message": f"Added printer {name} and shared via AirPrint"})
+
+    def handle_rename_printer(self, body: dict) -> None:
+        old_name = str(body.get("old_name") or "").strip()
+        new_name = str(body.get("new_name") or old_name).strip()
+        desc = str(body.get("description") or new_name).strip()[:96]
+        location = str(body.get("location") or "").strip()[:64]
+
+        if not RE_PRINTER.match(old_name) or not RE_PRINTER.match(new_name):
+            self.send_json({"error": "Queue ID must use ASCII letters, digits, '.', '_' or '-' (max 64 chars)"}, 400)
+            return
+
+        printers = list_printers()
+        current = next((p for p in printers if p["name"] == old_name), None)
+        if not current:
+            self.send_json({"error": f"Printer '{old_name}' not found"}, 404)
+            return
+
+        if new_name == old_name:
+            cmd = ["lpadmin", "-p", old_name, "-D", desc]
+            if location:
+                cmd += ["-L", location]
+            rc, out, err = run_cmd(cmd, timeout=15)
+            if rc != 0:
+                self.send_json({"error": err.strip() or out.strip() or "Failed to update printer name"}, 500)
+                return
+            self.send_json({"ok": True, "name": old_name, "description": desc, "location": location})
+            return
+
+        if any(p["name"] == new_name for p in printers):
+            self.send_json({"error": f"Printer queue '{new_name}' already exists"}, 409)
+            return
+
+        uri = current.get("uri") or ""
+        if not uri:
+            self.send_json({"error": "Cannot read existing printer URI"}, 500)
+            return
+
+        ppd_src = Path(f"/etc/cups/ppd/{old_name}.ppd")
+        tmp_ppd: str | None = None
+        try:
+            cmd = ["lpadmin", "-p", new_name, "-E", "-v", uri, "-D", desc, "-o", "printer-is-shared=true"]
+            if location:
+                cmd += ["-L", location]
+            if ppd_src.is_file():
+                with tempfile.NamedTemporaryFile(prefix="airprint_ppd_", suffix=".ppd", delete=False) as tf:
+                    tf.write(ppd_src.read_bytes())
+                    tmp_ppd = tf.name
+                cmd += ["-P", tmp_ppd]
+            rc, out, err = run_cmd(cmd, timeout=20)
+            if rc != 0:
+                self.send_json({"error": err.strip() or out.strip() or "Failed to create renamed queue"}, 500)
+                return
+            if current.get("state") == "stopped":
+                run_cmd(["cupsdisable", new_name], timeout=5)
+            else:
+                run_cmd(["cupsenable", new_name], timeout=5)
+            run_cmd(["cupsaccept", new_name], timeout=5)
+            if current.get("default"):
+                run_cmd(["lpadmin", "-d", new_name], timeout=5)
+            run_cmd(["lpadmin", "-x", old_name], timeout=10)
+            self.send_json({"ok": True, "name": new_name, "description": desc, "location": location})
+        finally:
+            if tmp_ppd:
+                try:
+                    os.unlink(tmp_ppd)
+                except OSError:
+                    pass
 
     def handle_printer_action(self, body: dict) -> None:
         name = str(body.get("name") or "").strip()
@@ -1191,6 +1344,22 @@ class AirPrintHandler(BaseHTTPRequestHandler):
         elif action == "auto_add_off":
             ok = write_env_flag("AIRPRINT_AUTO_ADD", "0")
             rc, err = (0, "") if ok else (1, "Cannot write /etc/default/airprint-linux")
+        elif action == "auto_update_on":
+            ok = write_env_flag("AIRPRINT_AUTO_UPDATE", "1")
+            rc, err = (0, "") if ok else (1, "Cannot write /etc/default/airprint-linux")
+        elif action == "auto_update_off":
+            ok = write_env_flag("AIRPRINT_AUTO_UPDATE", "0")
+            rc, err = (0, "") if ok else (1, "Cannot write /etc/default/airprint-linux")
+        elif action == "gadget_raw_on":
+            ok = write_env_flag("AIRPRINT_GADGET_RAW", "1")
+            if ok and get_service_state("airprint-usb-gadget") == "active":
+                run_cmd(["systemctl", "restart", "airprint-usb-gadget"], timeout=15)
+            rc, err = (0, "") if ok else (1, "Cannot write /etc/default/airprint-linux")
+        elif action == "gadget_raw_off":
+            ok = write_env_flag("AIRPRINT_GADGET_RAW", "0")
+            if ok and get_service_state("airprint-usb-gadget") == "active":
+                run_cmd(["systemctl", "restart", "airprint-usb-gadget"], timeout=15)
+            rc, err = (0, "") if ok else (1, "Cannot write /etc/default/airprint-linux")
         else:
             self.send_json({"error": "Invalid system action"}, 400)
             return
@@ -1204,6 +1373,7 @@ def main() -> None:
     # Run one non-blocking USB Plug-and-Play check on startup (handles printers plugged in before boot & Docker)
     if read_env_flag("AIRPRINT_AUTO_ADD", "1") not in ("0", "false", "no", "off"):
         threading.Thread(target=lambda: run_auto_pnp(force=False, delay=2.0), daemon=True).start()
+    threading.Thread(target=update_watcher_loop, daemon=True).start()
     server = ThreadingHTTPServer((HOST, PORT), AirPrintHandler)
     print(f"AirPrint Linux {VERSION} listening on http://{HOST}:{PORT}", flush=True)
     try:

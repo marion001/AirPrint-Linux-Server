@@ -407,13 +407,34 @@
         <div class="card">
           <div class="card-head"><h2 data-i18n="gadgetTitle">USB Printer Gadget Bridge (Simultaneous Wi-Fi + PC USB)</h2></div>
           <p class="muted small" data-i18n="gadgetDesc">
-            On boards with a USB OTG Device Controller (<code>/sys/class/udc/*</code>), enabling this bridge exposes the OTG port as a virtual USB printer to your PC while sharing the same CUPS queue with Wi-Fi AirPrint.
+            On boards with a USB OTG Device Controller (/sys/class/udc/*), enabling this bridge exposes the OTG port as a virtual USB printer to your PC while sharing the same CUPS queue with Wi-Fi AirPrint.
           </p>
           <div id="gadgetInfo" class="kv-list"></div>
           <div class="row" style="margin-top:14px">
             <button class="btn primary" id="btnGadgetStart" data-i18n="btnGadgetStart">Start USB Gadget</button>
             <button class="btn danger" id="btnGadgetStop" data-i18n="btnGadgetStop">Stop Bridge</button>
+            <button class="btn" id="btnToggleGadgetRaw">Bridge Mode</button>
           </div>
+          <div class="guide-box">
+            <div class="warn-banner" id="gadgetWarnBox" data-i18n="gadgetWarn"></div>
+            <ol class="guide-steps" id="gadgetGuideList"></ol>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2 data-i18n="updTitle">GitHub Online Updates (Drivers &amp; Web UI)</h2>
+          <span class="pill" id="updPill"><span class="dot"></span>GitHub</span>
+        </div>
+        <p class="muted small" data-i18n="updDesc">
+          Automatically checks <code>version.json</code> on GitHub every 12 hours to pull new printer auto-matching rules, scripts, and Web UI updates without touching your CUPS queues or settings.
+        </p>
+        <div id="updInfo" class="kv-list"></div>
+        <div class="row" style="margin-top:14px">
+          <button class="btn" id="btnCheckUpdate" data-i18n="btnCheckUpdate">Check for Updates</button>
+          <button class="btn primary" id="btnApplyUpdate" data-i18n="btnApplyUpdate">Update from GitHub Now</button>
+          <button class="btn" id="btnToggleAutoUpd">Auto-Update</button>
         </div>
       </div>
 
@@ -438,6 +459,33 @@
       <span class="muted" data-i18n="footerTag">CUPS + Avahi AirPrint + SANE/eSCL AirScan · Portable Linux</span>
     </footer>
   </main>
+
+  <div class="modal-backdrop" id="renameModal" role="dialog" aria-modal="true" aria-labelledby="renameTitle">
+    <form class="modal-card" id="renameForm">
+      <div class="card-head" style="margin-bottom:0">
+        <h2 id="renameTitle" data-i18n="renameTitle">Rename Printer</h2>
+        <button type="button" class="btn" id="btnCloseRename">✕</button>
+      </div>
+      <p class="muted small" style="margin:0" data-i18n="renameSub">Set a custom AirPrint display name and queue ID to easily tell multiple USB printers apart.</p>
+      <input type="hidden" id="renOldName" />
+      <label>
+        <span data-i18n="lblRenDesc">Display Name (AirPrint / iPhone / macOS)</span>
+        <input type="text" id="renDesc" required maxlength="96" placeholder="e.g. Canon LBP2900 - Accounting" />
+      </label>
+      <label>
+        <span data-i18n="lblRenQueue">Queue ID (CUPS / Windows IPP URL, ASCII only)</span>
+        <input type="text" id="renNewName" required pattern="[A-Za-z0-9][A-Za-z0-9._\-]{0,63}" placeholder="e.g. Canon_LBP2900_Accounting" />
+      </label>
+      <label>
+        <span data-i18n="lblRenLoc">Location / USB Port Note (Optional)</span>
+        <input type="text" id="renLoc" maxlength="64" placeholder="e.g. Floor 2 - USB Port 1" />
+      </label>
+      <div class="row end">
+        <button type="button" class="btn" id="btnCancelRename" data-i18n="btnCancel">Cancel</button>
+        <button type="submit" class="btn primary" id="btnSaveRename" data-i18n="btnSaveRename">Save Name</button>
+      </div>
+    </form>
+  </div>
 
   <div id="toasts" class="toasts"></div>
   <script src="/app.js"></script>

@@ -44,6 +44,7 @@ Tích hợp trọn bộ **CUPS + Avahi AirPrint/mDNS**, **tự động nhận m�
   - **Ghép 2 mặt thẻ CCCD/CMND (`85.6 × 54 mm` chuẩn ID-1):** tải ảnh mặt trước & mặt sau, tự dàn đúng kích thước thật trên tờ A4 ngay trên trình duyệt rồi in 1 chạm.
   - **Sao chép nhanh địa chỉ IPP** (hoạt động ổn định cả trên HTTP LAN) để thêm máy in trên Windows.
   - Theo dõi nhiệt độ CPU, RAM, ổ đĩa, thời gian hoạt động, danh sách `lsusb`, trạng thái dịch vụ `systemd` và nhật ký trực tiếp.
+- **Tự động cập nhật trực tuyến từ GitHub (`version.json`):** Tự kiểm tra `marion001/AirPrint-Linux-Server` mỗi 12 giờ (hoặc bấm kiểm tra/cập nhật thủ công ngay trong tab **Hệ thống & OTG**) để cập nhật nhanh mã máy in mới, script và Web UI — tự kiểm tra cú pháp trước khi ghi đè và giữ nguyên toàn bộ máy in CUPS + cấu hình của bạn (`AIRPRINT_AUTO_UPDATE=1/0`).
 - **Tùy chọn vừa in Wi-Fi vừa in USB trực tiếp (`g_printer`):** Trên các bo mạch có cổng USB OTG hỗ trợ Device Mode (`/sys/class/udc/*` như TV Box Amlogic S905W, Orange Pi Zero 2W/3/PC, Raspberry Pi Zero/4), bật `airprint-usb-gadget` sẽ biến cổng OTG thành **máy in USB ảo cắm thẳng sang PC**, gom lệnh in từ USB PC và từ Wi-Fi AirPrint vào chung một hàng đợi CUPS an toàn, không tranh chấp cáp.
 
 ---
@@ -65,7 +66,9 @@ Nhờ chạy đầy đủ hệ sinh thái bộ lọc CUPS gốc trên Linux, **A
 
 | Bộ Driver | Gói / Nguồn | Giao thức | Hãng & Các dòng máy in hỗ trợ tiêu biểu |
 |---|---|---|---|
-| **Canon CAPT (`captdriver`)** | Tự biên dịch chuẩn CPU từ `mounaiban/captdriver` (`rastertocapt` + `canon-lbp.drv`) | CAPT / Hi-SCoA | **Canon Laser Shot / i-SENSYS:** `LBP2900`, `LBP2900B`, `LBP3000`, `LBP3010`, `LBP3018`, `LBP3050` *(xem mục [Tự thêm driver](#hướng-dẫn-tự-thêm-driver--phát-triển-mở-rộng) để thêm các nhánh fork hỗ trợ `LBP3100`/`LBP6000`)* |
+| **Canon CAPT (`captdriver`)** | Tự biên dịch chuẩn CPU từ `mounaiban/captdriver` (`rastertocapt` + `canon-lbp.drv`) | CAPT / Hi-SCoA | **Canon Laser Shot / i-SENSYS:** `LBP2900`, `LBP2900B`, `LBP3000`, `LBP3010`, `LBP3018`, `LBP3050` *(xem mục [Tự thêm driver](#hướng-dẫn-tự-thêm-driver--phát-triển-mở-rộng))* |
+| **Canon CARPS (`carps-cups`)** | Tự biên dịch chuẩn CPU từ `ondrej-zary/carps-cups` (`rastertocarps` + PPD) | CARPS v1 (GPL-2.0) | **Canon imageCLASS / LaserBase:** `MF3110`, `MF3220`, `MF3240`, `MF5630`, `MF5650`, `MF5730`, `MF5750`, `MF5770`, `D320`, `D340`, `D383`, `PC-D320/D340` |
+| **Canon UFR II / UFRII LT (`cnrdrvcups-ufr2`)** | Gói `.deb` chính hãng Canon Linux (`arm64` / `amd64`) qua [`install-canon-ufrii.sh`](scripts/install-canon-ufrii.sh) + SANE `sane-pixma` | UFR II / UFRII LT / CARPS2 | **Canon imageCLASS / i-SENSYS:** **`MF4122` (`04a9:26a3`, quét chạy sẵn ngay qua SANE `pixma`)**, `MF4120/4140/4150`, `MF3010`, `MF4410/4450`, `MF4720`, `MF244dw`, `LBP6030`, `LBP6230dn`, `LBP151dw` |
 | **HP ZjStream / XQX / QPDL / LAVA (`foo2zjs`)** | `printer-driver-foo2zjs` | ZjStream, XQX, QPDL, LAVA, HBPL, HiPERC | **HP LaserJet:** `1000`, `1005`, `1018`, `1020`, `P1005`, `P1006`, `P1007`, `P1008`, `P1505`, `M1005`, `M1120`, **`P1102`**, **`P1102w`**, `P1566`, `P1606dn`, `M1132`, `M1212nf`, `CP1025`, `CP1025nw`, `M12a` · **Konica Minolta** `magicolor 2300/2430/2530` · **Oki** `C301/C310/C510` · **Ricoh** `SP 100/112/200` · **Lexmark** `C500` · **Xerox** `Phaser 6110/6115` |
 | **Brother Laser GDI (`brlaser`)** | `printer-driver-brlaser` | Brother PJL / RLE | **Brother Laser đơn sắc:** `HL-1110/1111/1112`, `HL-1200/1201/1210W`, `HL-2030/2140/2240D/2270DW`, `HL-L2300D/L2320D/L2321D/L2340DW/L2360D`, `DCP-1510/1600/1601/1610W/7030/7055/7065DN/L2500D/L2520D/L2540DW`, `MFC-7360N/7860DW/L2700DW` |
 | **Samsung / Xerox / Dell / Toshiba (`SpliX`)** | `printer-driver-splix` | SPL2 / SPLc / QPDL | **Samsung:** `ML-1510/1520/1610/1630/1640/1660/1665/1670/1710/1740/1860/1865/2010/2150/2160/2165/2250/2510/2525/2580/2850/3050`, `SL-M2020/M2070`, `SCX-3200/3400/4200/4300/4500/4600`, `CLP-300/310/315/320/325/360/600` · **Xerox Phaser:** `3117/3122/3124/3140/3150/3160/6110` · **Dell** `1100/1110` · **Toshiba** `e-STUDIO 180S` |
@@ -78,6 +81,11 @@ Nhờ chạy đầy đủ hệ sinh thái bộ lọc CUPS gốc trên Linux, **A
 | **Máy in chuẩn văn phòng / Driverless** | `cups-filters` (`everywhere` / `generic`) | IPP Everywhere, PCL 5/5e/6, PostScript, PDF | Mọi máy in USB/LAN hỗ trợ **IPP Everywhere / AirPrint / PCL5 / PostScript / BR-Script / KPDL** (HP, Brother, Kyocera, Ricoh, Xerox, Canon, Pantum, Lexmark) |
 | **Máy in nhiệt hóa đơn & tem vận đơn** | CUPS `Raw Queue` hoặc PPD hãng | TSPL, ZPL, EPL2, CPCL, EZPL, ESC/POS | **Xprinter** (`XP-420B/470B/350B/80C/58IIH`), **Zebra** (`ZD220/GK420/LP2844`), **TSC**, **HPRT**, **Rongta**, **Gprinter**, **Godex**, **Epson TM-T82/T88** |
 
+> **Lưu ý với Canon imageCLASS MF4122 (`04a9:26a3`) & các máy Canon UFR II / UFRII LT:**
+> - **Chức năng Quét (Scan):** Đã hỗ trợ **sẵn ngay** qua SANE (`sane-pixma`) — cắm USB vào Armbian là quét & AirScan dùng ngay.
+> - **Chức năng In (Print):** Tải gói chính hãng *Canon UFR II/UFRII LT Printer Driver for Linux* (`.tar.gz`, có sẵn `.deb` cho `arm64` & `amd64`) từ trang Canon Support rồi chạy 1 lệnh:
+>   `sudo bash /opt/airprint-linux/scripts/install-canon-ufrii.sh /duong-dan/linux-UFRII-drv-*.tar.gz`
+>
 > **Lưu ý với HP LaserJet Pro P1102 / P1102w / P1566 / M1132:** Nếu máy mới xuất xưởng vẫn hiện ổ đĩa CD ảo (*HP Smart Install*) khi cắm USB, hãy cắm máy in vào máy tính Windows **1 lần duy nhất** và chạy công cụ chính hãng `SIUtility.exe` của HP để tắt Smart Install.
 >
 > **Lưu ý với nhóm HP XQX cần nạp firmware `.dl` (`1018`, `1020`, `P1005`, `P1006`, `P1007`, `P1008`, `P1505`):** Chạy lệnh `sudo getweb p1006` (thay `p1006` bằng đúng mã máy) 1 lần để `foo2zjs` tự động nạp firmware khi cắm cáp USB.
@@ -163,23 +171,45 @@ docker compose down
 - **Windows 10 / 11:** Bấm nút **Chép IPP** (`Copy IPP`) trên Web UI để sao chép `http://<IP-Armbian>:631/printers/<Ten_May_In>` → **Settings → Printers & scanners → Add manually → Select a shared printer by name** → dán đường dẫn IPP (dùng sẵn *Microsoft IPP Class Driver*).
 - **Trình duyệt web (`EN | VI`):** Kéo thả trực tiếp tệp PDF/ảnh lên `http://<IP-Armbian>:8088` để in, hoặc mở tab **Quét & Photo** (`Scan & Copy`) để quét sang JPEG/PNG/PDF và bấm **Photocopy 1 chạm**.
 
-### 4. Vừa in Wi-Fi vừa cắm USB trực tiếp sang PC (USB Printer Gadget)
+### 4. Vừa in Wi-Fi vừa cắm USB trực tiếp sang PC (Cầu nối USB Printer Gadget `g_printer`)
 
-Kiểm tra board có cổng USB OTG hỗ trợ Device mode hay không bằng lệnh `ls /sys/class/udc` (ví dụ `c9100000.usb` trên TV Box Amlogic S905W):
+Biến Android TV Box Armbian / Raspberry Pi thành **máy in USB ảo cắm trực tiếp vào PC**, trong khi vẫn phát **AirPrint / Wi-Fi** cho điện thoại trên cùng một máy in thật — mọi lệnh in đều đi chung qua hàng đợi CUPS an toàn, không cần rút cắm cáp hay mua bộ chia USB Switch.
 
-```bash
-# Bật dịch vụ cầu nối USB Gadget (/dev/g_printer0 -> hàng đợi CUPS)
-sudo systemctl enable --now airprint-usb-gadget
-```
+#### Yêu cầu phần cứng & Cảnh báo an toàn nguồn +5V VBUS
 
-- Cắm cổng **USB Host** của Armbian vào máy in thật.
-- Cắm cổng **USB OTG** của Armbian sang máy tính PC — PC sẽ nhận 1 máy in USB ảo (`AirPrint Linux USB Bridge`).
-- Lệnh in từ USB PC và lệnh in từ Wi-Fi AirPrint đều xếp hàng tuần tự qua CUPS, không bao giờ bị xung đột USB.
-- Để cố định máy in đích cho cổng OTG hoặc bật chế độ truyền thẳng Raw, chỉnh tệp `/etc/default/airprint-linux`:
-  ```ini
-  AIRPRINT_GADGET_PRINTER=Canon_LBP2900
-  AIRPRINT_GADGET_RAW=0   # Đổi thành 1 nếu Windows gửi thẳng luồng lệnh gốc của máy in (CAPT / nhiệt raw)
-  ```
+> **CẢNH BÁO AN TOÀN QUAN TRỌNG (Khi dùng cáp USB-A 2 đầu đực):**
+> Rất nhiều Android TV Box (Amlogic S905W/S905X, Rockchip, Allwinner) **cấp sẵn nguồn `+5V` ra cổng USB OTG** ngay cả khi đang cắm adapter 5V riêng. **KHÔNG cắm thẳng cáp USB-A 2 đầu đực 4 dây nguyên bản giữa TV Box đang có nguồn và máy tính PC** — hai nguồn 5V đấu chập vào nhau có thể làm sập nguồn, tự reset hoặc **cháy IC nguồn USB trên PC/Box**!
+>
+> **Cách làm cáp an toàn:** Dùng cáp USB-A 2 đầu đực **đã ngắt dây đỏ (`+5V`)** (hoặc dán một mẩu băng dính cách điện nhỏ che chân ngoài cùng `+5V` ở 1 đầu giắc USB-A) — chỉ giữ lại **3 dây `GND`, `D+`, `D-`**. Box vẫn dùng nguồn adapter 5V riêng của Box bình thường.
+
+#### Hướng dẫn thiết lập từng bước
+
+1. **Kiểm tra board có cổng OTG UDC không:**
+   ```bash
+   ls /sys/class/udc
+   # Ví dụ trên TV Box Amlogic S905W: c9100000.usb
+   ```
+   *(Nếu trống nghĩa là board không có bộ điều khiển USB Device hoặc file DTB đang khóa cổng ở chế độ `host` cố định.)*
+2. **Cắm đúng 2 cổng USB trên Android TV Box:**
+   - **Cổng USB Host thường** → cắm vào **máy in thật** (Canon LBP2900, HP P1102...).
+   - **Cổng USB OTG** *(thường là cổng dùng để cắm máy tính nạp ROM bằng USB Burning Tool)* → cắm **cáp 2 đầu đực đã ngắt dây đỏ `+5V`** sang **máy tính PC**.
+3. **Bật cầu nối USB Gadget** ngay trên Web UI (**Hệ thống & OTG → Bật cầu nối USB Gadget**) hoặc qua dòng lệnh:
+   ```bash
+   sudo systemctl enable --now airprint-usb-gadget
+   ls -l /dev/g_printer0
+   ```
+4. **Cài driver cho máy in USB ảo trên Windows (`AirPrint Linux USB Bridge`):**
+   - **Chế độ A — `AIRPRINT_GADGET_RAW=0` *(Mặc định & Khuyên dùng cho Canon LBP2900 và mọi máy in CUPS)*:**
+     - Windows sẽ nhận máy in USB mới trên cổng `USB001`.
+     - Chọn driver PostScript có sẵn trong Windows (ví dụ: **Microsoft → MS Publisher Color Printer** hoặc **HP → HP LaserJet PostScript / Generic PostScript**).
+     - Windows gửi PostScript qua USB → `usb_gadget_daemon.py` đẩy vào CUPS → CUPS dịch chuẩn sang Canon CAPT / HP / Brother và xếp hàng chung mượt mà với AirPrint Wi-Fi.
+   - **Chế độ B — `AIRPRINT_GADGET_RAW=1` *(Tùy chọn chỉ dành cho máy in 1 chiều)*:**
+     - Chuyển nút **Chế độ: Raw thẳng (`RAW=1`)** trên Web UI (hoặc sửa `/etc/default/airprint-linux`) nếu muốn cài thẳng driver gốc của hãng trên Windows cho các máy in **1 chiều** (HP P1102, Brother, máy in tem nhiệt). **Không dùng `RAW=1` cho Canon LBP2900** vì giao thức CAPT cần phản hồi 2 chiều qua CUPS.
+5. **Cố định máy in đích cho cổng USB OTG (tùy chọn)** trong `/etc/default/airprint-linux`:
+   ```ini
+   AIRPRINT_GADGET_PRINTER=Canon_LBP2900
+   AIRPRINT_GADGET_RAW=0
+   ```
 
 ### 5. Quản lý dịch vụ & cấu hình hệ thống
 
@@ -189,6 +219,7 @@ AIRPRINT_HOST=0.0.0.0
 AIRPRINT_PORT=8088
 AIRPRINT_MAX_UPLOAD_MB=100
 AIRPRINT_AUTO_ADD=1
+AIRPRINT_AUTO_UPDATE=1
 AIRPRINT_GADGET_PRINTER=
 AIRPRINT_GADGET_RAW=0
 ```
@@ -296,6 +327,7 @@ AirPrint-Linux-Server/
 ├── README.vi.md                     # Tài liệu tiếng Việt (tệp này)
 ├── LICENSE                          # Giấy phép GNU GPL-3.0-or-later
 ├── VERSION                          # Phiên bản phát hành (DD/MM/YYYY)
+├── version.json                     # Tệp khai báo phiên bản cho cơ chế tự cập nhật GitHub
 ├── install.sh                       # Bộ cài 1 lệnh đa nền tảng
 ├── uninstall.sh                     # Trình gỡ cài đặt sạch
 ├── app/
@@ -306,6 +338,9 @@ AirPrint-Linux-Server/
 │   ├── configure-cups.sh            # Mở CUPS mạng LAN :631, chia sẻ AirPrint & Avahi eSCL
 │   ├── auto-add-usb-printer.py      # Tự nhận USB Plug-and-Play & chọn PPD thông minh
 │   ├── install-captdriver.sh        # Tự biên dịch Canon CAPT (rastertocapt + PPD)
+│   ├── install-carps.sh             # Tự biên dịch Canon CARPS (rastertocarps + PPD)
+│   ├── install-canon-ufrii.sh       # Trợ lý cài driver chính hãng Canon UFR II / UFRII LT (MF4122, LBP6030...)
+│   ├── self-update.py               # Bộ tự cập nhật từ GitHub (đọc version.json & kiểm tra trước khi áp dụng)
 │   ├── usb-gadget-bridge.sh         # Nạp & cấu hình module USB OTG g_printer
 │   └── build-deb.sh                 # Đóng gói tệp .deb Architecture: all vào dist/
 ├── udev/

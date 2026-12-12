@@ -110,6 +110,11 @@ def choose_best_ppd(make_model: str, device_id: str, uri: str, all_models: list[
     compact_mdl = re.sub(r"[^a-z0-9]", "", mdl.lower())
     if len(compact_mdl) >= 4 and compact_mdl not in tokens:
         tokens.append(compact_mdl)
+    # Canon MF4120/MF4122/MF4140/MF4150 share the MF4100 series UFR II LT PPD (CNRCUPSMF4100*.ppd)
+    if any(k in q_low or k in compact_mdl for k in ("mf4110", "mf4120", "mf4122", "mf4140", "mf4150", "mf4100")):
+        for alias in ("mf4100", "cnrcupsmf4100"):
+            if alias not in tokens:
+                tokens.append(alias)
 
     # Known thermal receipt/label printers without standard CUPS PPD -> Raw queue
     if any(k in q_low for k in ("xprinter", "gprinter", "rongta", "hprt", "pos-58", "pos-80", "xp-420", "xp-58", "xp-80")):
@@ -140,6 +145,10 @@ def choose_best_ppd(make_model: str, device_id: str, uri: str, all_models: list[
             score += 12
         if "captdriver/" in hay and ("lbp" in q_low or "capt" in cmd.lower()):
             score += 55
+        if "carps" in hay and any(k in q_low for k in ("mf3110", "mf3220", "mf3240", "mf5630", "mf5650", "mf5730", "mf5750", "mf5770", "d320", "d340", "carps")):
+            score += 55
+        if any(k in hay for k in ("cnrcups", "ufr2", "ufrii", "carps2")) and ("canon" in q_low or "mf41" in q_low or "lbp6030" in q_low or "ufr" in cmd.lower()):
+            score += 50
         if "foo2zjs" in hay and any(k in q_low for k in ("p1102", "p1566", "p1606", "m1132", "m1212", "m12a", "1018", "1020", "p1005", "p1006", "p1007", "p1008", "p1505", "m1005", "m1120")):
             score += 45
         if "brlaser" in hay and "brother" in q_low:

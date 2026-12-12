@@ -129,7 +129,15 @@ const I18N = {
     badgeDefault: 'Default',
     btnCopyIpp: 'Copy IPP',
     btnTestPage: 'Test Page',
+    btnRename: 'Rename',
     btnSetDefault: 'Set Default',
+    renameTitle: 'Rename Printer',
+    renameSub: 'Set a custom AirPrint display name and queue ID to easily tell multiple USB printers apart.',
+    lblRenDesc: 'Display Name (AirPrint / iPhone / macOS)',
+    lblRenQueue: 'Queue ID (CUPS / Windows IPP URL, ASCII only)',
+    lblRenLoc: 'Location / USB Port Note (Optional)',
+    btnSaveRename: 'Save Name',
+    renameSaved: 'Printer renamed successfully',
     btnEnable: 'Resume',
     btnPause: 'Pause',
     btnClear: 'Clear Queue',
@@ -178,7 +186,36 @@ const I18N = {
     kvGready: 'Ready (active)',
     kvGoff: 'Inactive',
     kvGsvc: 'Service airprint-usb-gadget',
+    kvGraw: 'Forwarding Mode',
+    kvGrawCups: 'CUPS PostScript (RAW=0 · Best for Canon LBP2900)',
+    kvGrawRaw: 'Direct Raw Pass-through (RAW=1 · 1-way HP/Brother/Thermal)',
+    btnGrawCups: 'Mode: CUPS Filter (RAW=0)',
+    btnGrawRaw: 'Mode: Raw Direct (RAW=1)',
+    gadgetWarn: '⚠ +5V POWER SAFETY (USB-A to USB-A cable): Many Android TV Boxes output +5V on their USB OTG port. NEVER connect a standard 4-wire USB-A-to-A cable directly between an active TV Box and a PC — two 5V supplies shorted together can reboot or damage USB ports! Always cut the red (+5V) wire or tape over the +5V pin on one end (connect GND, D+, D- only).',
+    gadgetSteps: [
+      '<b>Port wiring:</b> Plug the real printer into a normal <b>USB Host</b> port. Connect the modified 3-wire (GND/D+/D-) cable from the board\'s <b>USB OTG</b> port (usually the ROM-flashing port) to your PC.',
+      '<b>Enable the bridge:</b> Click <b>Start USB Gadget</b> above (or run <code>sudo systemctl enable --now airprint-usb-gadget</code> for auto-start on boot). Wait until <code>/dev/g_printer0</code> shows Ready.',
+      '<b>DTB check (Armbian TV Box):</b> The OTG port must be in <code>otg</code> or <code>peripheral</code> mode in the board\'s Device Tree. If Windows sees nothing after starting the gadget, your current DTB locks the port to <code>host</code> mode.',
+      '<b>Windows Driver (RAW=0 — Recommended for Canon LBP2900 & all CUPS printers):</b> Windows detects a new USB printer (<code>USB001</code>). Assign the built-in <b>MS Publisher Color Printer</b> or <b>HP LaserJet PostScript</b> driver — Windows sends PostScript into the box, and CUPS translates it cleanly for Canon CAPT / HP / Brother alongside AirPrint Wi-Fi.',
+      '<b>Windows Driver (RAW=1 — Optional for 1-way printers):</b> Switch to <code>RAW=1</code> only for unidirectional printers (HP P1102, Brother, thermal label printers) if you want Windows to use the vendor\'s native driver directly. Avoid <code>RAW=1</code> on bidirectional Canon LBP2900.',
+    ],
     openPdf: 'Open PDF',
+    updTitle: 'GitHub Online Updates (Drivers & Web UI)',
+    updDesc: 'Checks version.json on GitHub automatically every 12 hours to pull new printer driver matching rules, scripts, and Web UI improvements without changing your CUPS queues.',
+    btnCheckUpdate: 'Check for Updates',
+    btnApplyUpdate: 'Update from GitHub Now',
+    autoUpdOn: 'Auto-Update: ON (Click to Disable)',
+    autoUpdOff: 'Auto-Update: OFF (Click to Enable)',
+    kvUpdCur: 'Installed Version',
+    kvUpdLatest: 'Latest on GitHub',
+    kvUpdState: 'Update Status',
+    kvUpdNotes: 'Release Notes',
+    updAvail: 'New update available!',
+    updCurrent: 'Up to date',
+    updUnchecked: 'Not checked yet',
+    updChecking: 'Checking GitHub version.json…',
+    updApplying: 'Downloading & verifying update from GitHub…',
+    updDoneReload: 'Update installed! Reloading page in 4 seconds…',
   },
   vi: {
     reloadTitle: 'Tải lại trang',
@@ -305,7 +342,15 @@ const I18N = {
     badgeDefault: 'Mặc định',
     btnCopyIpp: 'Chép IPP',
     btnTestPage: 'In trang thử',
+    btnRename: 'Đổi tên',
     btnSetDefault: 'Đặt mặc định',
+    renameTitle: 'Đổi tên máy in',
+    renameSub: 'Đặt tên hiển thị AirPrint và mã hàng đợi riêng để dễ phân biệt khi cắm nhiều máy in USB trên cùng một board.',
+    lblRenDesc: 'Tên hiển thị (AirPrint / iPhone / macOS)',
+    lblRenQueue: 'Mã hàng đợi CUPS / URL IPP (không dấu)',
+    lblRenLoc: 'Vị trí / Ghi chú cổng USB (tùy chọn)',
+    btnSaveRename: 'Lưu tên mới',
+    renameSaved: 'Đã đổi tên máy in thành công',
     btnEnable: 'Kích hoạt lại',
     btnPause: 'Tạm dừng',
     btnClear: 'Xóa hàng đợi',
@@ -354,12 +399,42 @@ const I18N = {
     kvGready: 'Đã sẵn sàng (đang chạy)',
     kvGoff: 'Chưa kích hoạt',
     kvGsvc: 'Dịch vụ airprint-usb-gadget',
+    kvGraw: 'Chế độ chuyển tiếp lệnh in',
+    kvGrawCups: 'Qua bộ lọc CUPS (RAW=0 · Khuyên dùng cho Canon LBP2900)',
+    kvGrawRaw: 'Truyền thẳng Raw (RAW=1 · Máy in 1 chiều HP/Brother/Nhiệt)',
+    btnGrawCups: 'Chế độ: Qua CUPS (RAW=0)',
+    btnGrawRaw: 'Chế độ: Raw thẳng (RAW=1)',
+    gadgetWarn: '⚠ CẢNH BÁO AN TOÀN NGUỒN +5V (Cáp USB 2 đầu đực): Nhiều Android TV Box cấp sẵn 5V ra cổng USB OTG. KHÔNG cắm thẳng cáp 4 dây bình thường giữa TV Box đang có nguồn và PC vì 2 nguồn 5V đấu chập nhau có thể gây reset hoặc cháy cổng USB! Hãy cắt bỏ dây đỏ (+5V) hoặc dán băng dính che chân +5V ở 1 đầu giắc USB-A (chỉ nối 3 dây GND, D+, D-).',
+    gadgetSteps: [
+      '<b>Cắm đúng 2 cổng:</b> Cắm máy in thật vào cổng <b>USB Host</b> thường. Cắm cáp 2 đầu đực (đã ngắt dây đỏ +5V) từ cổng <b>USB OTG</b> của Box (thường là cổng nạp ROM USB Burning Tool) sang PC.',
+      '<b>Bật cầu nối:</b> Bấm <b>Bật cầu nối USB Gadget</b> ở trên (hoặc chạy <code>sudo systemctl enable --now airprint-usb-gadget</code> để tự chạy khi khởi động) cho đến khi <code>/dev/g_printer0</code> báo Đã sẵn sàng.',
+      '<b>Lưu ý DTB (Armbian TV Box):</b> Cổng OTG cần chạy ở chế độ <code>otg</code>/<code>peripheral</code> trong Device Tree. Nếu bật lên mà PC vẫn không thấy thiết bị USB mới, bản DTB hiện tại của Box đang khóa cứng cổng ở chế độ <code>host</code>.',
+      '<b>Chọn driver trên Windows (RAW=0 — Khuyên dùng cho Canon LBP2900 & mọi máy in):</b> Khi Windows nhận máy in USB ảo (<code>USB001</code>), hãy chọn driver chuẩn có sẵn <b>MS Publisher Color Printer</b> hoặc <b>HP LaserJet PostScript</b> — Windows gửi PostScript sang Box, CUPS trên Box sẽ dịch chuẩn sang CAPT/HP/Brother và xếp hàng chung với AirPrint Wi-Fi không bị xung đột.',
+      '<b>Chọn driver trên Windows (RAW=1 — Tùy chọn cho máy in 1 chiều):</b> Chỉ chuyển sang <code>RAW=1</code> với máy in 1 chiều (HP P1102, Brother, máy in tem nhiệt) nếu muốn cài thẳng driver gốc của hãng trên Windows. Không nên dùng <code>RAW=1</code> cho Canon LBP2900 (giao tiếp CAPT 2 chiều).',
+    ],
     openPdf: 'Mở tệp PDF',
+    updTitle: 'Cập nhật trực tuyến từ GitHub (Driver & Web UI)',
+    updDesc: 'Tự động kiểm tra version.json trên GitHub mỗi 12 giờ để cập nhật mã máy in mới, script và giao diện Web UI mà vẫn giữ nguyên toàn bộ máy in CUPS đã cài.',
+    btnCheckUpdate: 'Kiểm tra bản mới',
+    btnApplyUpdate: 'Cập nhật từ GitHub ngay',
+    autoUpdOn: 'Tự động cập nhật: ĐANG BẬT (Bấm để tắt)',
+    autoUpdOff: 'Tự động cập nhật: ĐANG TẮT (Bấm để bật)',
+    kvUpdCur: 'Phiên bản đang chạy',
+    kvUpdLatest: 'Bản mới nhất trên GitHub',
+    kvUpdState: 'Trạng thái cập nhật',
+    kvUpdNotes: 'Ghi chú phiên bản',
+    updAvail: 'Có bản cập nhật mới!',
+    updCurrent: 'Đang ở bản mới nhất',
+    updUnchecked: 'Chưa kiểm tra',
+    updChecking: 'Đang kiểm tra version.json trên GitHub…',
+    updApplying: 'Đang tải và xác minh bản cập nhật từ GitHub…',
+    updDoneReload: 'Đã cập nhật xong! Tự tải lại trang sau 4 giây…',
   },
 };
 
 let lang = localStorage.getItem('airprint_lang') === 'vi' ? 'vi' : 'en';
 let state = { system: null, printers: [], jobs: [] };
+let updState = null;
 let scanners = [];
 let savedScans = [];
 let latestScan = null;
@@ -397,6 +472,7 @@ function applyLang() {
   renderState();
   renderScanners();
   renderScans();
+  renderUpdate();
 }
 
 function toast(msg, kind = '') {
@@ -446,6 +522,7 @@ function switchTab(name) {
   document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.id === `tab-${name}`));
   if (name === 'add') void scanDevices();
   if (name === 'scan') { void refreshScanners(false); void refreshScans(); }
+  if (name === 'system') void loadUpdateStatus(false);
 }
 
 async function api(path, opts = {}) {
@@ -502,10 +579,10 @@ function renderState() {
       const stLabel = p.state === 'processing' ? t('stPrinting') : p.state === 'stopped' ? t('stStopped') : t('stReady');
       return `
         <div class="p-card ${p.default ? 'default' : ''}">
-          <div class="row">
+          <div class="p-head">
             <div class="grow">
-              <div class="p-name">${esc(p.name)} ${p.default ? `<span class="pill ok">${esc(t('badgeDefault'))}</span>` : ''}</div>
-              <div class="muted small">${esc(p.description || p.location || 'CUPS Shared Printer')}</div>
+              <div class="p-name"><span>${esc(p.description || p.name)}</span> ${p.default ? `<span class="pill ok">${esc(t('badgeDefault'))}</span>` : ''}</div>
+              <div class="muted small mono">${esc(p.name)}${p.location ? ` · ${esc(p.location)}` : ''}</div>
             </div>
             <span class="pill ${tone}"><span class="dot"></span>${esc(stLabel)}</span>
           </div>
@@ -515,8 +592,9 @@ function renderState() {
             <code title="${esc(p.ipp_url)}">${esc(p.ipp_url)}</code>
             <button class="btn" data-copy="${esc(p.ipp_url)}">${esc(t('btnCopyIpp'))}</button>
           </div>
-          <div class="row">
+          <div class="p-actions">
             <button class="btn primary" data-act="test" data-name="${esc(p.name)}">${esc(t('btnTestPage'))}</button>
+            <button class="btn" data-rename="${esc(p.name)}">${esc(t('btnRename'))}</button>
             ${!p.default ? `<button class="btn" data-act="default" data-name="${esc(p.name)}">${esc(t('btnSetDefault'))}</button>` : ''}
             <button class="btn" data-act="${p.state === 'stopped' ? 'enable' : 'pause'}" data-name="${esc(p.name)}">${esc(p.state === 'stopped' ? t('btnEnable') : t('btnPause'))}</button>
             <button class="btn" data-act="clear" data-name="${esc(p.name)}">${esc(t('btnClear'))}</button>
@@ -558,9 +636,55 @@ function renderState() {
     [t('kvUdc'), sys.udc.length ? sys.udc.join(', ') : t('kvNoUdc')],
     [t('kvGdev'), sys.gadget_ready ? t('kvGready') : t('kvGoff')],
     [t('kvGsvc'), sys.services.usb_gadget],
+    [t('kvGraw'), sys.gadget_raw ? t('kvGrawRaw') : t('kvGrawCups')],
   ].map(([k, v]) => `<div class="kv"><span class="muted">${esc(k)}</span><b class="mono">${esc(v)}</b></div>`).join('');
 
+  if ($('btnToggleGadgetRaw')) {
+    $('btnToggleGadgetRaw').textContent = sys.gadget_raw ? t('btnGrawRaw') : t('btnGrawCups');
+  }
+  if ($('gadgetGuideList')) {
+    const steps = (I18N[lang] && I18N[lang].gadgetSteps) || I18N.en.gadgetSteps;
+    $('gadgetGuideList').innerHTML = steps.map((s) => `<li>${s}</li>`).join('');
+  }
+
   $('usbList').textContent = sys.usb_devices.length ? sys.usb_devices.join('\n') : t('noUsb');
+  renderUpdate();
+}
+
+function renderUpdate() {
+  const sys = state.system;
+  const u = updState || {};
+  const autoOn = u.auto_update ?? sys?.auto_update ?? true;
+  const avail = Boolean(u.update_available || sys?.update_available);
+  const cur = u.current || sys?.version || '—';
+  const latest = u.latest || sys?.latest_version || '—';
+  const statusText = u.error ? u.error : avail ? t('updAvail') : u.checked_at ? t('updCurrent') : t('updUnchecked');
+
+  if ($('updPill')) {
+    setPill($('updPill'), avail ? 'Update Ready' : 'GitHub', u.error ? 'failed' : avail ? 'inactive' : 'active');
+  }
+  if ($('btnToggleAutoUpd')) {
+    $('btnToggleAutoUpd').textContent = autoOn ? t('autoUpdOn') : t('autoUpdOff');
+  }
+  if ($('updInfo')) {
+    $('updInfo').innerHTML = [
+      [t('kvUpdCur'), cur],
+      [t('kvUpdLatest'), latest],
+      [t('kvUpdState'), `${statusText}${u.checked_at ? ` (${u.checked_at})` : ''}`],
+      ...(u.notes ? [[t('kvUpdNotes'), u.notes]] : []),
+    ].map(([k, v]) => `<div class="kv"><span class="muted">${esc(k)}</span><b class="mono">${esc(v)}</b></div>`).join('');
+  }
+}
+
+async function loadUpdateStatus(force = false) {
+  if (force) toast(t('updChecking'));
+  try {
+    updState = await api(`/api/update/status?refresh=${force ? '1' : '0'}`);
+    renderUpdate();
+    if (force) toast(updState.update_available ? t('updAvail') : t('updCurrent'), 'ok');
+  } catch (err) {
+    if (force) toast(err.message, 'err');
+  }
 }
 
 function renderScanners() {
@@ -887,9 +1011,53 @@ $('scansGallery').onclick = async (e) => {
   }
 };
 
+function openRenameModal(name) {
+  const p = state.printers.find((x) => x.name === name);
+  if (!p) return;
+  $('renOldName').value = p.name;
+  $('renDesc').value = p.description || p.name;
+  $('renNewName').value = p.name;
+  $('renLoc').value = p.location || '';
+  $('renameModal').classList.add('open');
+  $('renDesc').focus();
+}
+
+function closeRenameModal() {
+  $('renameModal').classList.remove('open');
+}
+
+$('btnCloseRename').onclick = closeRenameModal;
+$('btnCancelRename').onclick = closeRenameModal;
+$('renameModal').onclick = (e) => { if (e.target === $('renameModal')) closeRenameModal(); };
+$('renameForm').onsubmit = async (e) => {
+  e.preventDefault();
+  $('btnSaveRename').disabled = true;
+  try {
+    await api('/api/printers/rename', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        old_name: $('renOldName').value.trim(),
+        new_name: $('renNewName').value.trim(),
+        description: $('renDesc').value.trim(),
+        location: $('renLoc').value.trim(),
+      }),
+    });
+    closeRenameModal();
+    toast(t('renameSaved'), 'ok');
+    void refresh();
+  } catch (err) {
+    toast(err.message, 'err');
+  } finally {
+    $('btnSaveRename').disabled = false;
+  }
+};
+
 $('printerGrid').onclick = async (e) => {
   const cp = e.target.closest('[data-copy]');
   if (cp) return void copyText(cp.dataset.copy);
+  const rn = e.target.closest('[data-rename]');
+  if (rn) return void openRenameModal(rn.dataset.rename);
   const btn = e.target.closest('[data-act]');
   if (!btn) return;
   const { act, name } = btn.dataset;
@@ -1011,6 +1179,33 @@ $('btnToggleAutoAdd').onclick = async () => {
     void refresh();
   } catch (err) { toast(err.message, 'err'); }
 };
+$('btnCheckUpdate').onclick = () => void loadUpdateStatus(true);
+$('btnApplyUpdate').onclick = async () => {
+  $('btnApplyUpdate').disabled = true;
+  toast(t('updApplying'));
+  try {
+    const r = await api('/api/update/apply', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ force: true }),
+    });
+    toast(r.updated ? t('updDoneReload') : (r.message || t('updCurrent')), 'ok');
+    if (r.updated) setTimeout(() => location.reload(), 4000);
+  } catch (err) {
+    toast(err.message, 'err');
+  } finally {
+    $('btnApplyUpdate').disabled = false;
+  }
+};
+$('btnToggleAutoUpd').onclick = async () => {
+  const cur = updState?.auto_update ?? state.system?.auto_update ?? true;
+  const act = cur ? 'auto_update_off' : 'auto_update_on';
+  try {
+    await api('/api/system/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: act }) });
+    await loadUpdateStatus(false);
+    void refresh();
+  } catch (err) { toast(err.message, 'err'); }
+};
 $('btnRestartCups').onclick = async () => {
   try {
     await api('/api/system/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'restart_cups' }) });
@@ -1029,6 +1224,13 @@ $('btnGadgetStop').onclick = async () => {
   try {
     await api('/api/system/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'gadget_stop' }) });
     toast('USB Gadget stopped', 'ok');
+    void refresh();
+  } catch (err) { toast(err.message, 'err'); }
+};
+$('btnToggleGadgetRaw').onclick = async () => {
+  const act = state.system?.gadget_raw ? 'gadget_raw_off' : 'gadget_raw_on';
+  try {
+    await api('/api/system/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: act }) });
     void refresh();
   } catch (err) { toast(err.message, 'err'); }
 };

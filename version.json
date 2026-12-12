@@ -1,0 +1,7 @@
+{
+  "version": "12/12/2026",
+  "repo": "marion001/AirPrint-Linux-Server",
+  "branch": "main",
+  "tarball": "https://github.com/marion001/AirPrint-Linux-Server/archive/refs/heads/main.tar.gz",
+  "notes": "Initial public release: CUPS + Avahi AirPrint, USB Auto-PnP (udev), SANE/eSCL Scanner, 1-Click Photocopy, Canon CAPT/CARPS/UFRII helper, EN/VI Obsidian Web UI & GitHub Self-Updater."
+}
