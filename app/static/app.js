@@ -34,13 +34,24 @@ const I18N = {
     lblTargetPrinter: 'Target Printer',
     lblCopies: 'Copies',
     lblMedia: 'Paper Size',
-    optEnvDL: 'Envelope DL',
-    optEnvC5: 'Envelope C5',
-    optEnv10: 'Envelope #10',
-    optLabel100x150: 'Shipping Label 100 × 150 mm',
-    optLabel100x100: 'Label 100 × 100 mm',
-    optReceipt80: 'Receipt K80 (80 mm)',
-    optReceipt58: 'Receipt K58 (58 mm)',
+    grpOffice: 'Office & ISO',
+    grpPhoto: 'Photo & Postcard',
+    grpEnv: 'Envelopes',
+    grpThermal: 'Labels & Thermal Receipts',
+    optPhoto4x6: 'Photo 4×6 in / 10×15 cm (102 × 152 mm)',
+    optPhoto5x7: 'Photo 5×7 in / 13×18 cm (127 × 178 mm)',
+    optPostcard: 'Postcard / Hagaki (100 × 148 mm)',
+    optEnvDL: 'Envelope DL (110 × 220 mm)',
+    optEnvC5: 'Envelope C5 (162 × 229 mm)',
+    optEnvC6: 'Envelope C6 (114 × 162 mm)',
+    optEnv10: 'Envelope #10 (105 × 241 mm)',
+    optEnvMonarch: 'Envelope Monarch (98 × 191 mm)',
+    optLabel100x150: 'Shipping Label A6 (100 × 150 mm)',
+    optLabel100x100: 'Square Label (100 × 100 mm)',
+    optLabel75x100: 'Barcode Label (75 × 100 mm)',
+    optLabel50x30: 'Small Label (50 × 30 mm)',
+    optReceipt80: 'Receipt K80 (80 × 200 mm)',
+    optReceipt58: 'Receipt K58 (58 × 200 mm)',
     lblDuplex: 'Duplex Mode',
     optOneSided: 'One-sided (Simplex)',
     optTwoLong: 'Two-sided (Long edge)',
@@ -159,6 +170,9 @@ const I18N = {
     btnSelect: 'Select',
     jobActive: 'Processing',
     jobDone: 'Completed',
+    jobCanceled: 'Canceled',
+    jobAborted: 'Failed',
+    jobUntitled: 'Untitled document',
     noPrinterOpt: 'No printer configured',
     noScannerOpt: 'No SANE scanner detected',
     saneMissingOpt: 'SANE (scanimage) not installed',
@@ -229,6 +243,24 @@ const I18N = {
     updChecking: 'Checking GitHub version.json…',
     updApplying: 'Downloading & verifying update from GitHub…',
     updDoneReload: 'Update installed! Reloading page in 4 seconds…',
+    al_paper_jam_title: 'Paper Jam',
+    al_paper_jam_hint: 'Paper jam detected inside the printer — clear the jammed sheet, close the cover firmly, and power-cycle the printer.',
+    al_out_of_paper_title: 'Out of Paper',
+    al_out_of_paper_hint: 'Paper tray is empty — load paper into the tray and press the printer button if blinking.',
+    al_cover_open_title: 'Cover Open',
+    al_cover_open_hint: 'Printer cover or toner door is open — close it firmly to resume printing.',
+    al_no_cartridge_title: 'No Toner / Cartridge',
+    al_no_cartridge_hint: 'Toner/ink cartridge is missing or empty — check and reseat the cartridge.',
+    al_toner_low_title: 'Low Toner / Ink',
+    al_toner_low_hint: 'Toner or ink supply is running low.',
+    al_service_error_title: 'Hardware Error',
+    al_service_error_hint: 'Printer reported an internal hardware fault — power off for 10 seconds and turn back on.',
+    al_disconnected_title: 'Offline / Unplugged',
+    al_disconnected_hint: 'USB printer is powered off or cable is unplugged.',
+    al_offline_title: 'Not Ready',
+    al_offline_hint: 'Printer is currently offline or busy recovering — check the printer LED and paper tray.',
+    al_job_error_title: 'Print Error',
+    al_job_error_hint: 'Last print job reported an error — check the Logs tab or click Reset USB Printers.',
   },
   vi: {
     reloadTitle: 'Tải lại trang',
@@ -261,13 +293,24 @@ const I18N = {
     lblTargetPrinter: 'Máy in đích',
     lblCopies: 'Số bản in',
     lblMedia: 'Khổ giấy',
-    optEnvDL: 'Phong bì DL',
-    optEnvC5: 'Phong bì C5',
-    optEnv10: 'Phong bì #10',
-    optLabel100x150: 'Tem vận đơn 100 × 150 mm',
-    optLabel100x100: 'Tem 100 × 100 mm',
-    optReceipt80: 'Hóa đơn K80 (80 mm)',
-    optReceipt58: 'Hóa đơn K58 (58 mm)',
+    grpOffice: 'Văn phòng & ISO',
+    grpPhoto: 'Ảnh & Bưu thiếp',
+    grpEnv: 'Phong bì',
+    grpThermal: 'Tem vận đơn & Hóa đơn nhiệt',
+    optPhoto4x6: 'Ảnh 10×15 cm / 4×6 in (102 × 152 mm)',
+    optPhoto5x7: 'Ảnh 13×18 cm / 5×7 in (127 × 178 mm)',
+    optPostcard: 'Bưu thiếp / Hagaki (100 × 148 mm)',
+    optEnvDL: 'Phong bì DL (110 × 220 mm)',
+    optEnvC5: 'Phong bì C5 (162 × 229 mm)',
+    optEnvC6: 'Phong bì C6 (114 × 162 mm)',
+    optEnv10: 'Phong bì #10 (105 × 241 mm)',
+    optEnvMonarch: 'Phong bì Monarch (98 × 191 mm)',
+    optLabel100x150: 'Tem vận đơn A6 (100 × 150 mm)',
+    optLabel100x100: 'Tem vuông (100 × 100 mm)',
+    optLabel75x100: 'Tem mã vạch (75 × 100 mm)',
+    optLabel50x30: 'Tem nhỏ (50 × 30 mm)',
+    optReceipt80: 'Hóa đơn K80 (80 × 200 mm)',
+    optReceipt58: 'Hóa đơn K58 (58 × 200 mm)',
     lblDuplex: 'Chế độ 2 mặt',
     optOneSided: 'In 1 mặt',
     optTwoLong: 'In 2 mặt (lật cạnh dài)',
@@ -385,6 +428,9 @@ const I18N = {
     btnSelect: 'Chọn',
     jobActive: 'Đang xử lý',
     jobDone: 'Hoàn tất',
+    jobCanceled: 'Đã hủy',
+    jobAborted: 'Lỗi in',
+    jobUntitled: 'Tài liệu không tên',
     noPrinterOpt: 'Chưa có máy in',
     noScannerOpt: 'Chưa phát hiện máy scan SANE nào',
     saneMissingOpt: 'Chưa cài SANE (scanimage)',
@@ -455,6 +501,24 @@ const I18N = {
     updChecking: 'Đang kiểm tra version.json trên GitHub…',
     updApplying: 'Đang tải và xác minh bản cập nhật từ GitHub…',
     updDoneReload: 'Đã cập nhật xong! Tự tải lại trang sau 4 giây…',
+    al_paper_jam_title: 'Kẹt giấy',
+    al_paper_jam_hint: 'Phát hiện kẹt giấy bên trong máy in — vui lòng gỡ giấy kẹt, đóng chặt nắp máy và tắt/bật lại nguồn máy in.',
+    al_out_of_paper_title: 'Hết giấy',
+    al_out_of_paper_hint: 'Khay giấy đang trống — nạp thêm giấy vào khay và bấm nút trên máy in nếu đèn đang nháy.',
+    al_cover_open_title: 'Nắp máy đang mở',
+    al_cover_open_hint: 'Nắp máy in hoặc nắp hộp mực chưa đóng chặt — hãy đóng kín lại để tiếp tục in.',
+    al_no_cartridge_title: 'Chưa lắp / Hết hộp mực',
+    al_no_cartridge_hint: 'Không nhận thấy hộp mực hoặc hộp mực đã cạn — kiểm tra và lắp lại hộp mực.',
+    al_toner_low_title: 'Sắp hết mực',
+    al_toner_low_hint: 'Lượng mực trong hộp sắp cạn, nên chuẩn bị thay/đổ mực.',
+    al_service_error_title: 'Lỗi phần cứng',
+    al_service_error_hint: 'Máy in báo lỗi phần cứng bên trong — hãy tắt công tắc nguồn 10 giây rồi bật lại.',
+    al_disconnected_title: 'Chưa kết nối / Tắt nguồn',
+    al_disconnected_hint: 'Máy in USB đang tắt nguồn hoặc lỏng cáp kết nối.',
+    al_offline_title: 'Chưa sẵn sàng',
+    al_offline_hint: 'Máy in đang ngoại tuyến hoặc chờ phục hồi — kiểm tra đèn báo và khay giấy trên máy in.',
+    al_job_error_title: 'Lỗi lệnh in',
+    al_job_error_hint: 'Lệnh in gần nhất gặp lỗi — mở tab Nhật ký (Logs) để xem chi tiết hoặc bấm Reset USB máy in.',
   },
 };
 
@@ -491,6 +555,10 @@ function applyLang() {
   document.querySelectorAll('[data-i18n-title]').forEach((el) => {
     const k = el.dataset.i18nTitle;
     if (I18N[lang][k] != null) el.title = I18N[lang][k];
+  });
+  document.querySelectorAll('[data-i18n-label]').forEach((el) => {
+    const k = el.dataset.i18nLabel;
+    if (I18N[lang][k] != null) el.label = I18N[lang][k];
   });
   if (pickedFile) {
     $('dzTitle').textContent = t('selectedFile', { name: pickedFile.name, kb: (pickedFile.size / 1024).toFixed(1) });
@@ -603,10 +671,14 @@ function renderState() {
     $('printerGrid').innerHTML = `<div class="empty">${esc(t('noPrinters'))}</div>`;
   } else {
     $('printerGrid').innerHTML = state.printers.map((p) => {
-      const tone = p.state === 'processing' ? 'busy' : p.state === 'stopped' ? 'err' : 'ok';
-      const stLabel = p.state === 'processing' ? t('stPrinting') : p.state === 'stopped' ? t('stStopped') : t('stReady');
+      const al = p.alert || null;
+      const alTitle = al ? t(`al_${al.code}_title`) : '';
+      const alHint = al ? t(`al_${al.code}_hint`) : '';
+      const tone = al ? (al.level === 'err' ? 'err' : 'warn') : p.state === 'processing' ? 'busy' : p.state === 'stopped' ? 'err' : 'ok';
+      const stLabel = al ? alTitle : p.state === 'processing' ? t('stPrinting') : p.state === 'stopped' ? t('stStopped') : t('stReady');
+      const cardCls = `p-card ${p.default ? 'default' : ''} ${al ? (al.level === 'err' ? 'has-err' : 'has-warn') : ''}`;
       return `
-        <div class="p-card ${p.default ? 'default' : ''}">
+        <div class="${cardCls}">
           <div class="p-head">
             <div class="grow">
               <div class="p-name"><span>${esc(p.description || p.name)}</span> ${p.default ? `<span class="pill ok">${esc(t('badgeDefault'))}</span>` : ''}</div>
@@ -614,8 +686,9 @@ function renderState() {
             </div>
             <span class="pill ${tone}"><span class="dot"></span>${esc(stLabel)}</span>
           </div>
+          ${al ? `<div class="p-alert ${al.level === 'err' ? 'err' : 'warn'}"><b>⚠ ${esc(alTitle)}</b><span>${esc(alHint)}${al.raw ? ` <code class="mono">(${esc(al.raw)})</code>` : ''}</span></div>` : ''}
           <div class="p-uri mono">${esc(p.uri || '—')}</div>
-          ${p.reason ? `<div class="small" style="color:var(--warn)">${esc(p.reason)}</div>` : ''}
+          ${p.reason && (!al || p.reason !== al.raw) ? `<div class="small" style="color:var(--warn)">${esc(p.reason)}</div>` : ''}
           <div class="ipp-box">
             <code title="${esc(p.ipp_url)}">${esc(p.ipp_url)}</code>
             <button class="btn" data-copy="${esc(p.ipp_url)}">${esc(t('btnCopyIpp'))}</button>
@@ -636,15 +709,31 @@ function renderState() {
   if (!state.jobs.length) {
     $('jobsList').innerHTML = `<div class="empty">${esc(t('noJobs'))}</div>`;
   } else {
-    $('jobsList').innerHTML = state.jobs.map((j) => `
+    const fmtSize = (sz) => {
+      const n = Number(sz);
+      if (!Number.isFinite(n) || n < 0) return `${sz} B`;
+      if (n >= 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+      if (n >= 1024) return `${(n / 1024).toFixed(1)} KB`;
+      return `${n} B`;
+    };
+    $('jobsList').innerHTML = state.jobs.map((j) => {
+      const stCls = j.state === 'active' ? 'busy' : j.state === 'canceled' ? 'warn' : j.state === 'aborted' ? 'err' : 'ok';
+      const stTxt = j.state === 'active' ? t('jobActive') : j.state === 'canceled' ? t('jobCanceled') : j.state === 'aborted' ? t('jobAborted') : t('jobDone');
+      const docName = j.title || t('jobUntitled');
+      return `
       <div class="job-row">
-        <div class="grow">
-          <div><b>${esc(j.id)}</b> · <span class="pill ${j.state === 'active' ? 'busy' : 'ok'}">${esc(j.state === 'active' ? t('jobActive') : t('jobDone'))}</span></div>
-          <div class="muted small">${esc(j.user)} · ${esc(j.size)} B · ${esc(j.time)}</div>
+        <div class="grow" style="min-width:0">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <b style="word-break:break-word">📄 ${esc(docName)}</b>
+            ${j.format ? `<span class="pill">${esc(j.format)}</span>` : ''}
+            <span class="pill ${stCls}">${esc(stTxt)}</span>
+          </div>
+          <div class="muted small mono">${esc(j.id)} · ${esc(j.user)} · ${esc(fmtSize(j.size))} · ${esc(j.time)}</div>
         </div>
         ${j.state === 'active' ? `<button class="btn danger" data-cancel="${esc(j.id)}">${esc(t('btnCancel'))}</button>` : ''}
       </div>
-    `).join('');
+    `;
+    }).join('');
   }
 
   $('sysDetails').innerHTML = [
@@ -780,13 +869,35 @@ function renderScans() {
   `).join('');
 }
 
-async function refresh() {
+async function refresh(force = false) {
   try {
-    state = await api('/api/state');
+    state = await api(force ? '/api/state?refresh=1' : '/api/state');
     renderState();
   } catch (e) {
-    toast(e.message, 'err');
+    if (force) toast(e.message, 'err');
   }
+}
+
+let eventSource = null;
+function connectEvents() {
+  if (typeof EventSource === 'undefined') {
+    void refresh();
+    setInterval(() => { if (!document.hidden) void refresh(); }, 5000);
+    return;
+  }
+  if (eventSource) {
+    try { eventSource.close(); } catch {}
+  }
+  eventSource = new EventSource('/events');
+  eventSource.addEventListener('state', (ev) => {
+    try {
+      state = JSON.parse(ev.data);
+      renderState();
+    } catch {}
+  });
+  eventSource.onerror = () => {
+    // Native EventSource automatically reconnects silently (retry: 3000 ms)
+  };
 }
 
 async function refreshScanners(force = false) {
@@ -923,7 +1034,7 @@ $('navTabs').onclick = (e) => {
   const btn = e.target.closest('.tab');
   if (btn) switchTab(btn.dataset.tab);
 };
-$('btnRefresh').onclick = () => void refresh();
+$('btnRefresh').onclick = () => void refresh(true);
 $('btnGoAdd').onclick = () => switchTab('add');
 $('btnAutoPnp').onclick = () => void triggerAutoPnp();
 $('btnAutoPnp2').onclick = () => void triggerAutoPnp();
@@ -1302,8 +1413,7 @@ $('btnResetUsb').onclick = async () => {
 };
 
 applyLang();
-void refresh();
-setInterval(() => { if (!document.hidden) void refresh(); }, 5000);
+connectEvents();
 setInterval(() => {
   if (!document.hidden && $('logAutoRefresh')?.checked && $('tab-logs')?.classList.contains('on')) {
     void loadLogs();

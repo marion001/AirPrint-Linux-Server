@@ -12,13 +12,19 @@ systemctl enable --now cups >/dev/null 2>&1 || true
 sleep 1
 cupsctl --remote-admin --remote-any --share-printers --user-cancel-any 2>/dev/null || true
 
-# Ensure Port 631 listens on all interfaces and ServerAlias * is allowed
+# Ensure Port 631 listens on all interfaces, ServerAlias * is allowed,
+# and advertise full ISO/US/Envelope/Photo paper sizes to AirPrint clients (iOS/macOS/Android)
+echo "a4" > /etc/papersize
 if [[ -f /etc/cups/cupsd.conf ]]; then
   if ! grep -q '^ServerAlias \*' /etc/cups/cupsd.conf; then
     printf '\nServerAlias *\n' >> /etc/cups/cupsd.conf
   fi
   sed -i 's/^Listen localhost:631/Port 631/' /etc/cups/cupsd.conf
+  sed -i '/^DefaultPaperSize/Id' /etc/cups/cupsd.conf
+  sed -i '/^ReadyPaperSizes/Id' /etc/cups/cupsd.conf
+  printf '\nDefaultPaperSize A4\nReadyPaperSizes A4,A5,A6,A3,B4,B5,ISOB5,B6,ISOB6,Letter,Legal,Executive,Folio,Statement,8x10,Postcard,4x6,5x7,EnvDL,EnvC5,EnvC6,C6,Env10,EnvMonarch\n' >> /etc/cups/cupsd.conf
 fi
+rm -f /var/cache/cups/*.data /var/cache/cups/*.ipp 2>/dev/null || true
 
 # Ensure AirPrint MIME types exist so iOS/macOS discover CUPS printers as AirPrint
 mkdir -p /etc/cups

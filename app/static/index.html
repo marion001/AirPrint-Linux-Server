@@ -97,20 +97,43 @@
               <label>
                 <span data-i18n="lblMedia">Paper Size</span>
                 <select name="media">
-                  <option value="A4">A4 (210 × 297 mm)</option>
-                  <option value="A5">A5 (148 × 210 mm)</option>
-                  <option value="A6">A6 (105 × 148 mm)</option>
-                  <option value="B5">B5 JIS (182 × 257 mm)</option>
-                  <option value="Letter">Letter (216 × 279 mm)</option>
-                  <option value="Legal">Legal (216 × 356 mm)</option>
-                  <option value="Executive">Executive</option>
-                  <option value="EnvDL" data-i18n="optEnvDL">Envelope DL</option>
-                  <option value="EnvC5" data-i18n="optEnvC5">Envelope C5</option>
-                  <option value="Env10" data-i18n="optEnv10">Envelope #10</option>
-                  <option value="Custom.100x150mm" data-i18n="optLabel100x150">Shipping Label 100 × 150 mm</option>
-                  <option value="Custom.100x100mm" data-i18n="optLabel100x100">Label 100 × 100 mm</option>
-                  <option value="Custom.80x200mm" data-i18n="optReceipt80">Receipt K80 (80 mm)</option>
-                  <option value="Custom.58x200mm" data-i18n="optReceipt58">Receipt K58 (58 mm)</option>
+                  <optgroup label="Office &amp; ISO" data-i18n-label="grpOffice">
+                    <option value="A4">A4 (210 × 297 mm)</option>
+                    <option value="A5">A5 (148 × 210 mm)</option>
+                    <option value="A6">A6 (105 × 148 mm)</option>
+                    <option value="A3">A3 (297 × 420 mm)</option>
+                    <option value="B5">B5 JIS (182 × 257 mm)</option>
+                    <option value="ISOB5">B5 ISO (176 × 250 mm)</option>
+                    <option value="B4">B4 JIS (257 × 364 mm)</option>
+                    <option value="B6">B6 JIS (128 × 182 mm)</option>
+                    <option value="ISOB6">B6 ISO (125 × 176 mm)</option>
+                    <option value="Letter">US Letter (216 × 279 mm)</option>
+                    <option value="Legal">US Legal (216 × 356 mm)</option>
+                    <option value="Folio">Folio / F4 (210 × 330 mm)</option>
+                    <option value="Executive">Executive (184 × 267 mm)</option>
+                    <option value="Statement">Statement / Half-Letter (140 × 216 mm)</option>
+                    <option value="8x10">8 × 10 in (203 × 254 mm)</option>
+                  </optgroup>
+                  <optgroup label="Photo &amp; Postcard" data-i18n-label="grpPhoto">
+                    <option value="4x6" data-i18n="optPhoto4x6">Photo 4×6 in / 10×15 cm (102 × 152 mm)</option>
+                    <option value="5x7" data-i18n="optPhoto5x7">Photo 5×7 in / 13×18 cm (127 × 178 mm)</option>
+                    <option value="Postcard" data-i18n="optPostcard">Postcard / Hagaki (100 × 148 mm)</option>
+                  </optgroup>
+                  <optgroup label="Envelopes" data-i18n-label="grpEnv">
+                    <option value="EnvDL" data-i18n="optEnvDL">Envelope DL (110 × 220 mm)</option>
+                    <option value="EnvC5" data-i18n="optEnvC5">Envelope C5 (162 × 229 mm)</option>
+                    <option value="EnvC6" data-i18n="optEnvC6">Envelope C6 (114 × 162 mm)</option>
+                    <option value="Env10" data-i18n="optEnv10">Envelope #10 (105 × 241 mm)</option>
+                    <option value="EnvMonarch" data-i18n="optEnvMonarch">Envelope Monarch (98 × 191 mm)</option>
+                  </optgroup>
+                  <optgroup label="Labels &amp; Thermal Receipts" data-i18n-label="grpThermal">
+                    <option value="Custom.100x150mm" data-i18n="optLabel100x150">Shipping Label A6 (100 × 150 mm)</option>
+                    <option value="Custom.100x100mm" data-i18n="optLabel100x100">Square Label (100 × 100 mm)</option>
+                    <option value="Custom.75x100mm" data-i18n="optLabel75x100">Barcode Label (75 × 100 mm)</option>
+                    <option value="Custom.50x30mm" data-i18n="optLabel50x30">Small Label (50 × 30 mm)</option>
+                    <option value="Custom.80x200mm" data-i18n="optReceipt80">Receipt K80 (80 × 200 mm)</option>
+                    <option value="Custom.58x200mm" data-i18n="optReceipt58">Receipt K58 (58 × 200 mm)</option>
+                  </optgroup>
                 </select>
               </label>
               <label>
@@ -225,8 +248,11 @@
               <span data-i18n="lblScanPaper">Scan Area</span>
               <select id="scanPaper">
                 <option value="A4">A4 (210 × 297 mm)</option>
-                <option value="Letter">Letter (216 × 279 mm)</option>
                 <option value="A5">A5 (148 × 210 mm)</option>
+                <option value="A6">A6 (105 × 148 mm)</option>
+                <option value="B5">B5 JIS (182 × 257 mm)</option>
+                <option value="Letter">US Letter (216 × 279 mm)</option>
+                <option value="Legal">US Legal (216 × 356 mm)</option>
                 <option value="Max" data-i18n="optScanMax">Full Platen (Max)</option>
               </select>
             </label>

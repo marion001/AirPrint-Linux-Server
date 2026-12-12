@@ -7,6 +7,7 @@ Armbian, Raspberry Pi OS, Debian, or Ubuntu host (arm64, armhf, amd64).
 """
 from __future__ import annotations
 
+import ctypes
 import glob
 import io
 import json
@@ -53,10 +54,12 @@ RE_JOB_ID = re.compile(r"^[A-Za-z0-9._-]+-\d+$|^\d+$")
 RE_RANGE = re.compile(r"^[0-9,\-\s]{1,64}$")
 RE_SCAN_FILE = re.compile(r"^[A-Za-z0-9._-]+\.(jpg|jpeg|png|pdf)$")
 ALLOWED_MEDIA = {
-    "A4", "A5", "A6", "B5", "Letter", "Legal", "Executive",
-    "EnvDL", "EnvC5", "Env10", "EnvMonarch",
+    "A4", "A5", "A6", "A3", "B5", "ISOB5", "B4", "B6", "ISOB6",
+    "Letter", "Legal", "Folio", "Executive", "Statement", "8x10",
+    "4x6", "5x7", "Postcard",
+    "EnvDL", "EnvC5", "EnvC6", "C6", "Env10", "EnvMonarch",
     "w288h432", "Custom.100x150mm", "Custom.100x100mm",
-    "Custom.75x100mm", "Custom.80x200mm", "Custom.58x200mm",
+    "Custom.75x100mm", "Custom.50x30mm", "Custom.80x200mm", "Custom.58x200mm",
 }
 ALLOWED_SIDES = {"one-sided", "two-sided-long-edge", "two-sided-short-edge"}
 ALLOWED_NUP = {"1", "2", "4", "6", "9"}
@@ -67,8 +70,11 @@ ALLOWED_SCAN_MODES = {"Color", "Gray", "Lineart"}
 ALLOWED_SCAN_FORMATS = {"jpeg", "png", "pdf"}
 SCAN_PAPER_MM = {
     "A4": (210.0, 297.0),
-    "Letter": (215.9, 279.4),
     "A5": (148.0, 210.0),
+    "A6": (105.0, 148.0),
+    "B5": (182.0, 257.0),
+    "Letter": (215.9, 279.4),
+    "Legal": (215.9, 355.6),
     "Max": None,
 }
 
@@ -260,6 +266,200 @@ def get_system_info() -> dict:
     }
 
 
+CAPT_USB_PIDS = {
+    0x2676: "LBP2900",
+    0x266A: "LBP3000",
+    0x267E: "LBP3000",
+    0x26DA: "LBP3010",
+    0x26DB: "LBP3018/3050",
+    0x26B9: "LBP3100",
+    0x271A: "LBP6000",
+    0x2771: "LBP6020",
+}
+_CAPT_PROBE_LOCK = threading.Lock()
+_CAPT_PROBE_CACHE: dict[str, tuple[float, dict | None]] = {}
+_LIBUSB_HANDLE: ctypes.CDLL | None = None
+_LIBUSB_INIT_DONE = False
+
+
+def _get_libusb() -> ctypes.CDLL | None:
+    global _LIBUSB_HANDLE, _LIBUSB_INIT_DONE
+    if _LIBUSB_INIT_DONE:
+        return _LIBUSB_HANDLE
+    _LIBUSB_INIT_DONE = True
+    for name in ("libusb-1.0.so.0", "libusb-1.0.so"):
+        try:
+            lib = ctypes.CDLL(name)
+            lib.libusb_init.argtypes = [ctypes.POINTER(ctypes.c_void_p)]
+            lib.libusb_init.restype = ctypes.c_int
+            lib.libusb_exit.argtypes = [ctypes.c_void_p]
+            lib.libusb_exit.restype = None
+            lib.libusb_open_device_with_vid_pid.argtypes = [ctypes.c_void_p, ctypes.c_uint16, ctypes.c_uint16]
+            lib.libusb_open_device_with_vid_pid.restype = ctypes.c_void_p
+            lib.libusb_kernel_driver_active.argtypes = [ctypes.c_void_p, ctypes.c_int]
+            lib.libusb_kernel_driver_active.restype = ctypes.c_int
+            lib.libusb_detach_kernel_driver.argtypes = [ctypes.c_void_p, ctypes.c_int]
+            lib.libusb_detach_kernel_driver.restype = ctypes.c_int
+            lib.libusb_claim_interface.argtypes = [ctypes.c_void_p, ctypes.c_int]
+            lib.libusb_claim_interface.restype = ctypes.c_int
+            lib.libusb_release_interface.argtypes = [ctypes.c_void_p, ctypes.c_int]
+            lib.libusb_release_interface.restype = ctypes.c_int
+            lib.libusb_close.argtypes = [ctypes.c_void_p]
+            lib.libusb_close.restype = None
+            lib.libusb_bulk_transfer.argtypes = [
+                ctypes.c_void_p,
+                ctypes.c_ubyte,
+                ctypes.c_void_p,
+                ctypes.c_int,
+                ctypes.POINTER(ctypes.c_int),
+                ctypes.c_uint,
+            ]
+            lib.libusb_bulk_transfer.restype = ctypes.c_int
+            _LIBUSB_HANDLE = lib
+            return lib
+        except OSError:
+            continue
+    return None
+
+
+def probe_capt_hardware_status(uri: str) -> dict | None:
+    """Read-only Canon CAPT GetExtendedStatus probe via libusb when printer is idle.
+
+    Detects live hardware faults (paper jam, cover open, no cartridge, out of paper,
+    offline, disconnected) without feeding paper or interfering with active CUPS jobs.
+    """
+    low = (uri or "").lower()
+    if not low.startswith("usb://canon/lbp"):
+        return None
+    now = time.time()
+    with _CAPT_PROBE_LOCK:
+        cached = _CAPT_PROBE_CACHE.get(uri)
+        if cached and (now - cached[0]) < 4.0:
+            return cached[1]
+
+        lib = _get_libusb()
+        if not lib:
+            return None
+
+        # Determine candidate PIDs matching the URI model if possible
+        pids = list(CAPT_USB_PIDS.keys())
+        for pid, model in CAPT_USB_PIDS.items():
+            if model.split("/")[0].lower() in low:
+                pids = [pid] + [p for p in pids if p != pid]
+                break
+
+        result: dict | None = None
+        ctx = ctypes.c_void_p()
+        if lib.libusb_init(ctypes.byref(ctx)) != 0:
+            return None
+        try:
+            dev = None
+            for pid in pids:
+                d = lib.libusb_open_device_with_vid_pid(ctx, 0x04A9, pid)
+                if d:
+                    dev = d
+                    break
+            if not dev:
+                result = {"code": "disconnected", "level": "warn", "raw": "USB device offline"}
+            else:
+                claimed = False
+                try:
+                    # Detach usblp if active (keep detached like CUPS no-reattach quirk)
+                    if lib.libusb_kernel_driver_active(dev, 0) == 1:
+                        lib.libusb_detach_kernel_driver(dev, 0)
+                    if lib.libusb_claim_interface(dev, 0) != 0:
+                        # Busy (active print job or another process owns interface 0) -> do not disturb
+                        result = None
+                    else:
+                        claimed = True
+                        # Drain any leftover unread reply bytes silently
+                        tmp = (ctypes.c_ubyte * 256)()
+                        rx = ctypes.c_int(0)
+                        lib.libusb_bulk_transfer(dev, 0x82, tmp, 256, ctypes.byref(rx), 80)
+
+                        # Send 4-byte read-only GetExtendedStatus (A8 A0 04 00)
+                        cmd = (ctypes.c_ubyte * 4)(0xA8, 0xA0, 0x04, 0x00)
+                        tx = ctypes.c_int(0)
+                        rc_w = lib.libusb_bulk_transfer(dev, 0x01, cmd, 4, ctypes.byref(tx), 350)
+                        resp = bytearray()
+                        if rc_w == 0 and tx.value == 4:
+                            for _ in range(4):
+                                buf = (ctypes.c_ubyte * 256)()
+                                r = ctypes.c_int(0)
+                                rc_r = lib.libusb_bulk_transfer(dev, 0x82, buf, 256, ctypes.byref(r), 250)
+                                if rc_r == 0 and r.value > 0:
+                                    resp.extend(bytes(buf[: r.value]))
+                                    if len(resp) >= 4:
+                                        expected = resp[2] | (resp[3] << 8)
+                                        if len(resp) >= expected:
+                                            break
+                                else:
+                                    break
+
+                        if len(resp) >= 24 and resp[0] == 0xA8 and resp[1] == 0xA0:
+                            b = resp[4:]  # payload starts at byte 4
+                            bas = b[0]
+                            cnt = b[9]
+                            pap = b[10]
+                            eng = b[12] | (b[13] << 8)
+                            raw_info = f"Bas=0x{bas:02X} Pap=0x{pap:02X} Cnt=0x{cnt:02X} Eng=0x{eng:04X}"
+                            if eng & 0x0100:
+                                result = {"code": "paper_jam", "level": "err", "raw": raw_info}
+                            elif eng & 0x4000:
+                                result = {"code": "cover_open", "level": "err", "raw": raw_info}
+                            elif eng & 0x2000:
+                                result = {"code": "no_cartridge", "level": "err", "raw": raw_info}
+                            elif eng & 0x0002:
+                                result = {"code": "service_error", "level": "err", "raw": raw_info}
+                            elif pap == 0x00 or (cnt & 0x40):
+                                result = {"code": "out_of_paper", "level": "err", "raw": raw_info}
+                            elif (bas & 0x10) or (bas & 0x02):
+                                result = {"code": "offline", "level": "warn", "raw": raw_info}
+                            else:
+                                result = None
+                finally:
+                    if claimed:
+                        lib.libusb_release_interface(dev, 0)
+                    lib.libusb_close(dev)
+        except Exception:
+            result = None
+        finally:
+            lib.libusb_exit(ctx)
+
+        _CAPT_PROBE_CACHE[uri] = (now, result)
+        return result
+
+
+def classify_printer_alert(p: dict) -> dict | None:
+    """Derive a structured hardware/CUPS alert from CUPS Alerts, reason text, or live CAPT USB probe."""
+    alerts_str = " ".join(p.get("alerts") or []).lower()
+    reason_str = (p.get("reason") or "").lower()
+    combined = f"{alerts_str} {reason_str}".strip()
+
+    if any(k in combined for k in ("media-jam", "paper jam", "paper-jam", "jammed")):
+        return {"code": "paper_jam", "level": "err", "raw": p.get("reason") or alerts_str}
+    if any(k in combined for k in ("cover-open", "door-open", "door open", "cover open", "interlock-open")):
+        return {"code": "cover_open", "level": "err", "raw": p.get("reason") or alerts_str}
+    if any(k in combined for k in ("no cartridge", "toner-empty", "marker-supply-empty", "cartridge")):
+        return {"code": "no_cartridge", "level": "err", "raw": p.get("reason") or alerts_str}
+    if any(k in combined for k in ("media-empty", "media-needed", "out of paper", "out-of-paper", "no paper")):
+        return {"code": "out_of_paper", "level": "err", "raw": p.get("reason") or alerts_str}
+    if any(k in combined for k in ("toner-low", "marker-supply-low", "ink-low")):
+        return {"code": "toner_low", "level": "warn", "raw": p.get("reason") or alerts_str}
+    if any(k in combined for k in ("offline-report", "unplugged", "not connected", "waiting for printer to become available")):
+        return {"code": "disconnected", "level": "warn", "raw": p.get("reason") or alerts_str}
+    if any(k in combined for k in ("capt: bad reply", "capt: no reply", "capt: unable", "filter failed", "printer fault", "service_call", "error")):
+        if "no profiles specified" not in combined and "rendering completed" not in combined:
+            return {"code": "job_error", "level": "err", "raw": p.get("reason") or alerts_str}
+
+    # Live read-only hardware probe for idle Canon CAPT USB printers
+    if p.get("state") == "idle":
+        hw = probe_capt_hardware_status(p.get("uri", ""))
+        if hw:
+            return hw
+    return None
+
+
 def list_printers() -> list[dict]:
     rc_def, out_def, _ = run_cmd(["lpstat", "-d"], timeout=5)
     default_name = ""
@@ -301,6 +501,7 @@ def list_printers() -> list[dict]:
                     "description": "",
                     "location": "",
                     "reason": "",
+                    "alerts": [],
                     "shared": True,
                 }
             elif cur and raw.startswith("\t"):
@@ -312,7 +513,9 @@ def list_printers() -> list[dict]:
                 elif kv.startswith("Alerts:"):
                     val = kv.split(":", 1)[1].strip()
                     if val and val != "none":
-                        cur["reason"] = val
+                        cur["alerts"] = [tok for tok in val.split() if tok and tok != "none"]
+                        if not cur["reason"]:
+                            cur["reason"] = val
                 elif not cur["reason"] and kv and not any(
                     kv.startswith(prefix)
                     for prefix in (
@@ -343,11 +546,73 @@ def list_printers() -> list[dict]:
                 "shared": True,
             })
 
-    # Attach live IPP URL and options summary
+    # Attach live IPP URL and hardware/CUPS alert classification
     ip = get_primary_ip()
     for p in printers:
         p["ipp_url"] = f"http://{ip}:631/printers/{p['name']}"
+        p["alert"] = classify_printer_alert(p)
     return printers
+
+
+_DOC_FMT_LABELS = {
+    "application/pdf": "PDF",
+    "application/vnd.cups-pdf": "PDF",
+    "application/vnd.cups-pdf-banner": "Test Page",
+    "application/postscript": "PostScript",
+    "image/jpeg": "JPEG",
+    "image/png": "PNG",
+    "image/urf": "AirPrint URF",
+    "image/pwg-raster": "PWG Raster",
+    "text/plain": "Text",
+    "application/octet-stream": "RAW",
+}
+
+
+def read_cups_job_meta(job_id: str) -> tuple[str, str, str]:
+    """Read (title, short_format, final_state) from CUPS spool control file /var/spool/cups/cNNNNN."""
+    if "-" not in job_id:
+        return "", "", ""
+    num_s = job_id.rsplit("-", 1)[1]
+    if not num_s.isdigit():
+        return "", "", ""
+    path = f"/var/spool/cups/c{int(num_s):05d}"
+    try:
+        b = Path(path).read_bytes()
+    except OSError:
+        return "", "", ""
+
+    def get_str(attr: bytes) -> str:
+        needle = len(attr).to_bytes(2, "big") + attr
+        idx = b.find(needle)
+        if idx == -1:
+            return ""
+        pos = idx + len(needle)
+        if pos + 2 > len(b):
+            return ""
+        vlen = int.from_bytes(b[pos : pos + 2], "big")
+        if pos + 2 + vlen > len(b):
+            return ""
+        return b[pos + 2 : pos + 2 + vlen].decode("utf-8", "replace").strip()
+
+    title = get_str(b"job-name")
+    mime = get_str(b"document-format") or get_str(b"document-format-supplied")
+    fmt = _DOC_FMT_LABELS.get(mime.lower(), mime.split("/")[-1].upper() if "/" in mime else mime)
+
+    # IPP job-state enum (tag 0x23): 7=canceled, 8=aborted, 9=completed
+    final_state = ""
+    needle_st = b"\x00\x09job-state"
+    idx_st = b.find(needle_st)
+    if idx_st != -1:
+        pos = idx_st + len(needle_st)
+        if pos + 6 <= len(b) and int.from_bytes(b[pos : pos + 2], "big") == 4:
+            code = int.from_bytes(b[pos + 2 : pos + 6], "big")
+            if code == 7:
+                final_state = "canceled"
+            elif code == 8:
+                final_state = "aborted"
+            elif code == 9:
+                final_state = "completed"
+    return title, fmt, final_state
 
 
 def list_jobs() -> list[dict]:
@@ -366,15 +631,90 @@ def list_jobs() -> list[dict]:
                 continue
             job_id = parts[0]
             printer = job_id.rsplit("-", 1)[0] if "-" in job_id else ""
+            title, fmt, spool_st = read_cups_job_meta(job_id)
+            effective_st = st if st == "active" else (spool_st or "completed")
             jobs.append({
                 "id": job_id,
                 "printer": printer,
+                "title": title,
+                "format": fmt,
                 "user": parts[1],
                 "size": parts[2],
                 "time": parts[3] if len(parts) > 3 else "",
-                "state": st,
+                "state": effective_st,
             })
     return jobs
+
+
+# ---------------------------------------------------------------------------
+# Background State Cache & SSE Hub (/events)
+# ---------------------------------------------------------------------------
+_STATE_COND = threading.Condition()
+_STATE_TRIGGER = threading.Event()
+_STATE_VERSION = 0
+_STATE_JSON_BYTES = b""
+_STATE_CORE_SIG = ""
+
+
+def build_state_snapshot() -> dict:
+    return {
+        "system": get_system_info(),
+        "printers": list_printers(),
+        "jobs": list_jobs(),
+    }
+
+
+def _publish_state(snap: dict, force: bool = False) -> bytes:
+    global _STATE_VERSION, _STATE_JSON_BYTES, _STATE_CORE_SIG
+    raw = json.dumps(snap, ensure_ascii=False).encode("utf-8")
+    # Build signature excluding volatile uptime_s so SSE pushes immediately on real changes
+    sig_obj = {
+        "printers": snap.get("printers"),
+        "jobs": snap.get("jobs"),
+        "services": snap.get("system", {}).get("services"),
+        "scan_busy": snap.get("system", {}).get("scan_busy"),
+        "auto_add": snap.get("system", {}).get("auto_add"),
+        "gadget": snap.get("system", {}).get("gadget"),
+        "cups_debug": snap.get("system", {}).get("cups_debug"),
+    }
+    sig = json.dumps(sig_obj, ensure_ascii=False, sort_keys=True)
+    with _STATE_COND:
+        changed = force or (sig != _STATE_CORE_SIG) or not _STATE_JSON_BYTES
+        _STATE_JSON_BYTES = raw
+        if changed:
+            _STATE_CORE_SIG = sig
+            _STATE_VERSION += 1
+            _STATE_COND.notify_all()
+    return raw
+
+
+def get_cached_state_bytes(force_refresh: bool = False) -> bytes:
+    if not force_refresh:
+        with _STATE_COND:
+            if _STATE_JSON_BYTES:
+                return _STATE_JSON_BYTES
+    return _publish_state(build_state_snapshot(), force=True)
+
+
+def trigger_state_refresh() -> None:
+    _STATE_TRIGGER.set()
+
+
+def state_poller_loop() -> None:
+    last_full_push = 0.0
+    while True:
+        try:
+            snap = build_state_snapshot()
+            now = time.time()
+            # Push periodic metrics refresh every 15s even if printers/jobs didn't change
+            force_push = (now - last_full_push) >= 15.0
+            _publish_state(snap, force=force_push)
+            if force_push:
+                last_full_push = now
+        except Exception:
+            pass
+        _STATE_TRIGGER.wait(timeout=2.5)
+        _STATE_TRIGGER.clear()
 
 
 def discover_devices() -> list[dict]:
@@ -880,11 +1220,17 @@ class AirPrintHandler(BaseHTTPRequestHandler):
         qs = parse_qs(parsed.query)
 
         if path == "/api/state":
-            self.send_json({
-                "system": get_system_info(),
-                "printers": list_printers(),
-                "jobs": list_jobs(),
-            })
+            force = (qs.get("refresh") or ["0"])[0] in ("1", "true")
+            body = get_cached_state_bytes(force_refresh=force)
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if path == "/events":
+            self.handle_sse_events()
             return
         if path == "/api/discover":
             self.send_json({"devices": discover_devices()})
@@ -1038,6 +1384,7 @@ class AirPrintHandler(BaseHTTPRequestHandler):
 
         if path == "/api/print":
             self.handle_print()
+            trigger_state_refresh()
             return
 
         if path == "/eSCL/ScanJobs":
@@ -1077,6 +1424,36 @@ class AirPrintHandler(BaseHTTPRequestHandler):
             self.handle_system_action(body)
         else:
             self.send_json({"error": "Endpoint not found"}, 404)
+            return
+        trigger_state_refresh()
+
+    def handle_sse_events(self) -> None:
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-cache, no-transform")
+        self.send_header("Connection", "keep-alive")
+        self.send_header("X-Accel-Buffering", "no")
+        self.end_headers()
+        try:
+            initial = get_cached_state_bytes(force_refresh=False)
+            with _STATE_COND:
+                last_ver = _STATE_VERSION
+            self.wfile.write(b"retry: 3000\nevent: state\ndata: " + initial + b"\n\n")
+            self.wfile.flush()
+            while True:
+                with _STATE_COND:
+                    if _STATE_VERSION == last_ver:
+                        _STATE_COND.wait(timeout=15.0)
+                    cur_ver = _STATE_VERSION
+                    payload = _STATE_JSON_BYTES
+                if cur_ver != last_ver and payload:
+                    last_ver = cur_ver
+                    self.wfile.write(b"event: state\ndata: " + payload + b"\n\n")
+                else:
+                    self.wfile.write(b": ping\n\n")
+                self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
+            return
 
     def handle_escl_create_job(self) -> None:
         length = int(self.headers.get("Content-Length", "0"))
@@ -1484,12 +1861,18 @@ class AirPrintHandler(BaseHTTPRequestHandler):
         self.send_json({"ok": True})
 
 
+class AirPrintHTTPServer(ThreadingHTTPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+
 def main() -> None:
     # Run one non-blocking USB Plug-and-Play check on startup (handles printers plugged in before boot & Docker)
     if read_env_flag("AIRPRINT_AUTO_ADD", "1") not in ("0", "false", "no", "off"):
         threading.Thread(target=lambda: run_auto_pnp(force=False, delay=2.0), daemon=True).start()
+    threading.Thread(target=state_poller_loop, daemon=True).start()
     threading.Thread(target=update_watcher_loop, daemon=True).start()
-    server = ThreadingHTTPServer((HOST, PORT), AirPrintHandler)
+    server = AirPrintHTTPServer((HOST, PORT), AirPrintHandler)
     print(f"AirPrint Linux {VERSION} listening on http://{HOST}:{PORT}", flush=True)
     try:
         server.serve_forever()

@@ -13,12 +13,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       printer-driver-hpijs printer-driver-escpr \
       printer-driver-ptouch printer-driver-dymo \
       git build-essential autoconf automake libcups2-dev cups-ppdc \
-    && git clone --depth 1 https://github.com/mounaiban/captdriver.git /tmp/captdriver \
+    && git clone --depth 1 --branch val https://github.com/ValdikSS/captdriver.git /tmp/captdriver \
     && cd /tmp/captdriver && autoreconf -fi && ./configure --prefix=/usr && make -j"$(nproc)" \
+    && (make ppd || true) \
     && install -Dm755 src/rastertocapt /usr/lib/cups/filter/rastertocapt \
     && mkdir -p /usr/share/cups/model/captdriver \
     && find . -type f -name '*.ppd' -exec cp -f {} /usr/share/cups/model/captdriver/ \; \
-    && find . -type f -name '*.drv' -exec ppdc -d /usr/share/cups/model/captdriver {} \; \
+    && find src -type f -name '*.drv' -exec ppdc -d /usr/share/cups/model/captdriver {} \; \
     && rm -rf /tmp/captdriver \
     && git clone --depth 1 https://github.com/ondrej-zary/carps-cups.git /tmp/carps-cups \
     && cd /tmp/carps-cups && make -j"$(nproc)" \
