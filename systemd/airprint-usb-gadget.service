@@ -1,0 +1,15 @@
+[Unit]
+Description=AirPrint Linux — USB Printer Gadget (g_printer -> CUPS Bridge)
+After=cups.service local-fs.target
+Wants=cups.service
+
+[Service]
+Type=simple
+EnvironmentFile=-/etc/default/airprint-linux
+ExecStart=/bin/bash /opt/airprint-linux/scripts/usb-gadget-bridge.sh
+ExecStopPost=-/sbin/modprobe -r g_printer
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

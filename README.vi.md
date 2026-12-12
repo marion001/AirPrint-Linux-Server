@@ -1,0 +1,322 @@
+# AirPrint Linux (Armbian / Raspberry Pi / Debian / Ubuntu)
+
+**Ngôn ngữ:** [English](README.md) | **Tiếng Việt**
+
+Biến mọi bo mạch **Armbian** (TV Box Amlogic S905W/S905X/S905X3, Rockchip RK3318/RK3566, Allwinner H3/H6, Orange Pi, NanoPi, Banana Pi...), **Raspberry Pi**, hoặc máy tính **Debian / Ubuntu** (`arm64`, `armhf`, `amd64`) thành **Trạm in không dây đa máy in AirPrint / IPP** hoàn chỉnh.
+
+Tích hợp trọn bộ **CUPS + Avahi AirPrint/mDNS**, **kho driver mã nguồn mở đa hãng** (Canon CAPT, HP `foo2zjs`/`hpijs`, Brother `brlaser`, Samsung/Xerox `SpliX`, Epson `ESC/P-R`, `Gutenprint`, Brother `P-Touch`/`QL`, `DYMO`, `IPP Everywhere`, `Raw Queue`), **giao diện Web `Obsidian Cyber Glass` tiếng Việt** siêu nhẹ trên cổng `:8088` và tùy chọn **cầu nối USB Printer Gadget (`g_printer`)** cho phép **vừa in không dây Wi-Fi/AirPrint vừa cắm cáp USB in trực tiếp từ PC**.
+
+- **Phát triển & tùy biến:** [Vũ Tuyển](https://www.facebook.com/TWFyaW9uMDAx)
+- **Phiên bản:** `12/12/2026`
+- **Giấy phép:** GNU GPL-3.0-or-later ([LICENSE](LICENSE))
+
+```text
+  iOS / macOS / Windows / Android / Trình duyệt       Cáp USB trực tiếp từ PC (Tùy chọn)
+                 │  Wi-Fi / LAN (mDNS + IPP :631 + Web :8088)          │
+                 ▼                                                     ▼
+      ┌──────────────────────────────────────────────────────────────────────┐
+      │               Bo mạch Armbian / Raspberry Pi / Linux                 │
+      │  • Web UI Obsidian Cyber Glass (:8088, Python 3 chuẩn, ~15 MB RAM)   │
+      │  • CUPS 2.4+ Hàng đợi in (:631) + Avahi AirPrint / Bonjour           │
+      │  • Driver mã nguồn mở: captdriver, foo2zjs, brlaser, splix, ...      │
+      │  • Tùy chọn USB OTG Gadget (/dev/g_printer0 → hàng đợi CUPS lp)      │
+      └──────────────────────────────────────────────────────────────────────┘
+                 │  Cổng USB Host (cắm 1–4+ máy in hoặc qua USB Hub)
+                 ▼
+      Canon LBP2900 / HP P1102 / Brother HL / Epson / Máy in tem nhiệt
+```
+
+---
+
+## Tính năng nổi bật
+
+- **Đa nền tảng & siêu nhẹ (`Architecture: all`):** Backend viết hoàn toàn bằng **Python 3 thư viện chuẩn** (~15 MB RAM, không cần Node.js hay cài gói `pip`; tương thích hoàn toàn Python 3.10–3.13 kể cả Debian Trixie).
+- **Quản lý nhiều máy in USB cùng lúc:** Cắm đồng thời 2–4 máy in (hoặc mở rộng qua USB Hub có nguồn) vào chung một cục Armbian và chia sẻ AirPrint tất cả cùng lúc.
+- **1-Click Quét USB & Gợi ý đúng Driver PPD:** Tự động quét máy in cắm cổng USB / mạng (`lpinfo -v` / `lsusb`), chấm điểm và đưa driver phù hợp nhất (`captdriver`, `foo2zjs`, `brlaser`, `splix`, `gutenprint`, `everywhere`, `raw`) lên đầu danh sách.
+- **Giao diện Web `Obsidian Cyber Glass` trên cổng riêng `:8088`** *(không đụng `apache2:80`, `nginx:80` hay dịch vụ `:5000` đang chạy sẵn trên board)*:
+  - Kéo thả tệp **PDF, JPG, PNG, WebP, TXT** để in trực tiếp từ trình duyệt.
+  - Tùy chỉnh đầy đủ: chọn máy in, số bản in, khổ giấy (`A4`, `A5`, `A6`, `B5`, `Letter`, `Legal`, Phong bì, Tem vận đơn `100×150 mm`, Bill nhiệt `80 mm` / `58 mm`), **in 2 mặt tự động hoặc thủ công (Tất cả / Trang lẻ / Trang chẵn / Đảo ngược)**, **ghép nhiều trang (N-up 1 / 2 / 4 / 6 / 9 trang/tờ)**, hướng giấy, màu/đen trắng.
+  - **Ghép 2 mặt thẻ CCCD/CMND (`85.6 × 54 mm` chuẩn ID-1):** tải ảnh mặt trước & mặt sau, tự dàn đúng kích thước thật trên tờ A4 ngay trên trình duyệt rồi in 1 chạm.
+  - **Sao chép nhanh địa chỉ IPP** (hoạt động ổn định cả trên HTTP LAN) để thêm máy in trên Windows.
+  - Theo dõi nhiệt độ CPU, RAM, ổ đĩa, thời gian hoạt động, danh sách `lsusb`, trạng thái dịch vụ `systemd` và nhật ký trực tiếp.
+- **Tùy chọn vừa in Wi-Fi vừa in USB trực tiếp (`g_printer`):** Trên các bo mạch có cổng USB OTG hỗ trợ Device Mode (`/sys/class/udc/*` như TV Box Amlogic S905W, Orange Pi Zero 2W/3/PC, Raspberry Pi Zero/4), bật `airprint-usb-gadget` sẽ biến cổng OTG thành **máy in USB ảo cắm thẳng sang PC**, gom lệnh in từ USB PC và từ Wi-Fi AirPrint vào chung một hàng đợi CUPS an toàn, không tranh chấp cáp.
+
+---
+
+## Phần cứng & hệ điều hành được hỗ trợ
+
+| Hạng mục | Hỗ trợ |
+|---|---|
+| **Kiến trúc CPU** | `arm64` (aarch64), `armhf` (armv7l), `amd64` (x86_64) |
+| **Bo mạch nhúng (SBC)** | Armbian TV Box (Amlogic S905W/S905X/S905X3, Rockchip RK3318/RK3328/RK3566, Allwinner H3/H6/H616), Orange Pi, NanoPi, Banana Pi, Raspberry Pi (Zero 2W / 3 / 4 / 5) |
+| **Hệ điều hành Linux** | Armbian (Bookworm / Trixie / Noble), Raspberry Pi OS, Debian 11/12/13, Ubuntu 20.04/22.04/24.04+ |
+| **Container** | Docker & Docker Compose (CasaOS, Portainer, Proxmox LXC/VM, OpenMediaVault, NAS) |
+
+---
+
+## Toàn bộ danh sách thiết bị máy in được hỗ trợ hiện tại
+
+Nhờ chạy đầy đủ hệ sinh thái bộ lọc CUPS gốc trên Linux, **AirPrint Linux** hỗ trợ **hàng nghìn dòng máy in USB và mạng LAN** ngay sau khi cài đặt:
+
+| Bộ Driver | Gói / Nguồn | Giao thức | Hãng & Các dòng máy in hỗ trợ tiêu biểu |
+|---|---|---|---|
+| **Canon CAPT (`captdriver`)** | Tự biên dịch chuẩn CPU từ `mounaiban/captdriver` (`rastertocapt` + `canon-lbp.drv`) | CAPT / Hi-SCoA | **Canon Laser Shot / i-SENSYS:** `LBP2900`, `LBP2900B`, `LBP3000`, `LBP3010`, `LBP3018`, `LBP3050` *(xem mục [Tự thêm driver](#hướng-dẫn-tự-thêm-driver--phát-triển-mở-rộng) để thêm các nhánh fork hỗ trợ `LBP3100`/`LBP6000`)* |
+| **HP ZjStream / XQX / QPDL / LAVA (`foo2zjs`)** | `printer-driver-foo2zjs` | ZjStream, XQX, QPDL, LAVA, HBPL, HiPERC | **HP LaserJet:** `1000`, `1005`, `1018`, `1020`, `P1005`, `P1006`, `P1007`, `P1008`, `P1505`, `M1005`, `M1120`, **`P1102`**, **`P1102w`**, `P1566`, `P1606dn`, `M1132`, `M1212nf`, `CP1025`, `CP1025nw`, `M12a` · **Konica Minolta** `magicolor 2300/2430/2530` · **Oki** `C301/C310/C510` · **Ricoh** `SP 100/112/200` · **Lexmark** `C500` · **Xerox** `Phaser 6110/6115` |
+| **Brother Laser GDI (`brlaser`)** | `printer-driver-brlaser` | Brother PJL / RLE | **Brother Laser đơn sắc:** `HL-1110/1111/1112`, `HL-1200/1201/1210W`, `HL-2030/2140/2240D/2270DW`, `HL-L2300D/L2320D/L2321D/L2340DW/L2360D`, `DCP-1510/1600/1601/1610W/7030/7055/7065DN/L2500D/L2520D/L2540DW`, `MFC-7360N/7860DW/L2700DW` |
+| **Samsung / Xerox / Dell / Toshiba (`SpliX`)** | `printer-driver-splix` | SPL2 / SPLc / QPDL | **Samsung:** `ML-1510/1520/1610/1630/1640/1660/1665/1670/1710/1740/1860/1865/2010/2150/2160/2165/2250/2510/2525/2580/2850/3050`, `SL-M2020/M2070`, `SCX-3200/3400/4200/4300/4500/4600`, `CLP-300/310/315/320/325/360/600` · **Xerox Phaser:** `3117/3122/3124/3140/3150/3160/6110` · **Dell** `1100/1110` · **Toshiba** `e-STUDIO 180S` |
+| **HP phun & văn phòng (`HPIJS` / HPLIP)** | `printer-driver-hpijs` | PCL 3 GUI / PCL 5 / Lidil | **HP** `DeskJet`, `OfficeJet`, `Photosmart`, `ENVY`, `Ink Tank`, `Smart Tank`, `LaserJet` (hàng trăm mã máy văn phòng & gia đình) |
+| **Gutenprint (`gutenprint`)** | `printer-driver-gutenprint` | BJL/BJRaster, ESC/P, PCL, Dye-Sub | **Canon PIXMA** (`MG/MP/MX/iP/E/TS/G`), **Epson** Stylus / WorkForce / **máy in kim `LQ` 24 kim**, **HP** PCL, **Lexmark**, **Olympus**, **Sony**, **DNP**, **Shinko** |
+| **Epson phun màu (`ESC/P-R`)** | `printer-driver-escpr` | ESC/P-R | **Epson** `EcoTank L110/L120/L130/L210/L220/L310/L360/L380/L805/L1300/L1800/L3110/L3150/L3210/L3250`, `Expression`, `WorkForce` |
+| **Brother in nhãn (`P-Touch` / `QL`)** | `printer-driver-ptouch` | Brother PTCBP / Raster | **Brother** `QL-500/550/570/580N/600/700/710W/720NW/800/810W/820NWB`, `PT-P700/P750W/2430PC/1230PC` |
+| **DYMO in nhãn (`dymo`)** | `printer-driver-dymo` | DYMO Raster | **DYMO** `LabelWriter 300/310/320/330/400/450/4XL`, `LabelManager` |
+| **Kodak (`c2esp`)** | `printer-driver-c2esp` | ESP / Kodak | **Kodak** `ESP`, `Hero`, `Office` |
+| **Máy in chuẩn văn phòng / Driverless** | `cups-filters` (`everywhere` / `generic`) | IPP Everywhere, PCL 5/5e/6, PostScript, PDF | Mọi máy in USB/LAN hỗ trợ **IPP Everywhere / AirPrint / PCL5 / PostScript / BR-Script / KPDL** (HP, Brother, Kyocera, Ricoh, Xerox, Canon, Pantum, Lexmark) |
+| **Máy in nhiệt hóa đơn & tem vận đơn** | CUPS `Raw Queue` hoặc PPD hãng | TSPL, ZPL, EPL2, CPCL, EZPL, ESC/POS | **Xprinter** (`XP-420B/470B/350B/80C/58IIH`), **Zebra** (`ZD220/GK420/LP2844`), **TSC**, **HPRT**, **Rongta**, **Gprinter**, **Godex**, **Epson TM-T82/T88** |
+
+> **Lưu ý với HP LaserJet Pro P1102 / P1102w / P1566 / M1132:** Nếu máy mới xuất xưởng vẫn hiện ổ đĩa CD ảo (*HP Smart Install*) khi cắm USB, hãy cắm máy in vào máy tính Windows **1 lần duy nhất** và chạy công cụ chính hãng `SIUtility.exe` của HP để tắt Smart Install.
+>
+> **Lưu ý với nhóm HP XQX cần nạp firmware `.dl` (`1018`, `1020`, `P1005`, `P1006`, `P1007`, `P1008`, `P1505`):** Chạy lệnh `sudo getweb p1006` (thay `p1006` bằng đúng mã máy) 1 lần để `foo2zjs` tự động nạp firmware khi cắm cáp USB.
+
+---
+
+## Hướng dẫn cài đặt chi tiết (3 cách linh hoạt)
+
+### Cách 1 — Cài 1 lệnh bằng `install.sh` *(Khuyên dùng cho Armbian / Raspberry Pi / Debian / Ubuntu)*
+
+Tự động cài CUPS, Avahi AirPrint, toàn bộ kho driver đa hãng trong 1 lần gọi APT, tự biên dịch **`captdriver`** theo đúng kiến trúc CPU và kích hoạt dịch vụ `systemd`:
+
+```bash
+git clone https://github.com/marion001/AirPrint-Linux.git
+cd AirPrint-Linux
+sudo bash install.sh
+```
+
+**Biến môi trường tùy chọn:**
+```bash
+# Đổi cổng Web UI (mặc định: 8088)
+sudo AIRPRINT_PORT=8090 bash install.sh
+
+# Bỏ qua biên dịch Canon captdriver (cài nhanh hơn nếu không dùng Canon LBP CAPT)
+sudo SKIP_CAPT=1 bash install.sh
+```
+
+### Cách 2 — Cài bằng gói `.deb` di động (`Architecture: all`)
+
+Chỉ 1 tệp `.deb` duy nhất chạy được trên mọi máy `arm64`, `armhf`, `amd64`:
+
+```bash
+# 1. Cài gói .deb dựng sẵn trong thư mục dist/
+sudo apt update
+sudo apt install -y ./dist/airprint-linux_2026.12.12_all.deb
+
+# 2. (Tùy chọn) Nếu dùng Canon LBP2900/3000/3010, cài thêm captdriver:
+sudo bash /opt/airprint-linux/scripts/install-captdriver.sh
+```
+
+Tự đóng gói lại tệp `.deb` sau khi sửa code hoặc giao diện:
+```bash
+bash scripts/build-deb.sh
+# Tệp xuất ra tại: dist/airprint-linux_<phiên-bản>_all.deb
+```
+
+### Cách 3 — Chạy bằng Docker / Docker Compose *(CasaOS / Portainer / Proxmox / NAS)*
+
+Dùng `network_mode: host` (để Avahi phát quảng bá AirPrint mDNS trong mạng LAN) và ánh xạ trực tiếp `/dev/bus/usb`:
+
+```bash
+cd docker
+docker compose up -d --build
+```
+
+Xem log hoặc dừng container:
+```bash
+docker compose logs -f
+docker compose down
+```
+
+---
+
+## Hướng dẫn vận hành & sử dụng hằng ngày
+
+### 1. Truy cập giao diện quản trị
+
+| Dịch vụ | Địa chỉ | Chức năng |
+|---|---|---|
+| **Web UI Obsidian** | `http://<IP-Armbian>:8088` | Quét & thêm máy in 1 chạm, kéo thả in nhanh, ghép thẻ CCCD, quản lý hàng đợi, xem tài nguyên & nhật ký |
+| **CUPS Admin gốc** | `http://<IP-Armbian>:631` | Cấu hình nâng cao CUPS, đổi thông số mặc định PPD, quản trị hàng đợi gốc |
+
+### 2. Thêm máy in USB chỉ với 1 chạm
+
+1. Cắm cáp USB từ máy in vào cổng USB của Armbian / Raspberry Pi và bật nguồn máy in.
+2. Mở `http://<IP-Armbian>:8088` → bấm **Thêm máy in** → **Quét thiết bị**.
+3. Chọn máy in `usb://...` vừa hiện ra — hệ thống tự tìm trong kho PPD và đẩy driver chuẩn nhất (ví dụ `CanonLBP-2900-3000.ppd`, `HP-LaserJet_Pro_P1102.ppd`, `brlaser`) lên trên cùng.
+4. Đặt tên dễ nhớ (ví dụ `Canon_LBP2900` hoặc `HP_P1102`) rồi bấm **Tạo máy in** — máy in lập tức xuất hiện trên AirPrint và IPP.
+
+### 3. In từ các thiết bị trong mạng
+
+- **iPhone / iPad / macOS (AirPrint):** Mở ảnh/PDF → **Chia sẻ → In** → tự thấy tên máy in qua Avahi mDNS.
+- **Android (Mopria / Dịch vụ in mặc định):** Cài đặt → Thiết bị đã kết nối → In → Dịch vụ in mặc định tự tìm thấy máy in trong cùng mạng Wi-Fi.
+- **Windows 10 / 11:** Bấm nút **Chép IPP** trên Web UI để sao chép `http://<IP-Armbian>:631/printers/<Ten_May_In>` → **Settings → Printers & scanners → Add manually → Select a shared printer by name** → dán đường dẫn IPP (dùng sẵn *Microsoft IPP Class Driver*).
+- **Trình duyệt web:** Kéo thả trực tiếp tệp PDF/ảnh lên `http://<IP-Armbian>:8088` (hỗ trợ ghép trang N-up, in 2 mặt lẻ/chẵn/đảo ngược và ghép CCCD 2 mặt).
+
+### 4. Vừa in Wi-Fi vừa cắm USB trực tiếp sang PC (USB Printer Gadget)
+
+Kiểm tra board có cổng USB OTG hỗ trợ Device mode hay không bằng lệnh `ls /sys/class/udc` (ví dụ `c9100000.usb` trên TV Box Amlogic S905W):
+
+```bash
+# Bật dịch vụ cầu nối USB Gadget (/dev/g_printer0 -> hàng đợi CUPS)
+sudo systemctl enable --now airprint-usb-gadget
+```
+
+- Cắm cổng **USB Host** của Armbian vào máy in thật.
+- Cắm cổng **USB OTG** của Armbian sang máy tính PC — PC sẽ nhận 1 máy in USB ảo (`AirPrint Linux USB Bridge`).
+- Lệnh in từ USB PC và lệnh in từ Wi-Fi AirPrint đều xếp hàng tuần tự qua CUPS, không bao giờ bị xung đột USB.
+- Để cố định máy in đích cho cổng OTG hoặc bật chế độ truyền thẳng Raw, chỉnh tệp `/etc/default/airprint-linux`:
+  ```ini
+  AIRPRINT_GADGET_PRINTER=Canon_LBP2900
+  AIRPRINT_GADGET_RAW=0   # Đổi thành 1 nếu Windows gửi thẳng luồng lệnh gốc của máy in (CAPT / nhiệt raw)
+  ```
+
+### 5. Quản lý dịch vụ & cấu hình hệ thống
+
+Tệp cấu hình chung: `/etc/default/airprint-linux`
+```ini
+AIRPRINT_HOST=0.0.0.0
+AIRPRINT_PORT=8088
+AIRPRINT_MAX_UPLOAD_MB=100
+AIRPRINT_GADGET_PRINTER=
+AIRPRINT_GADGET_RAW=0
+```
+
+Các lệnh quản trị `systemd` thường dùng:
+```bash
+# Kiểm tra trạng thái các dịch vụ
+sudo systemctl status cups avahi-daemon airprint-webui airprint-usb-gadget
+
+# Khởi động lại Web UI sau khi sửa /etc/default/airprint-linux
+sudo systemctl restart airprint-webui
+
+# Xem nhật ký trực tiếp
+sudo journalctl -u airprint-webui -u cups -f
+
+# Gỡ cài đặt gọn gàng
+sudo bash uninstall.sh
+```
+
+---
+
+## Hướng dẫn tự thêm driver & phát triển mở rộng
+
+Kiến trúc **AirPrint Linux** được tách lớp rõ ràng để bất kỳ ai cũng có thể thêm máy in mới, tùy biến giao diện hoặc đóng gói bản phân phối riêng.
+
+### Bước 1 — Khảo sát thông tin USB & IEEE 1284 của máy in
+
+Cắm máy in vào board Linux rồi chạy:
+```bash
+lsusb
+lpinfo -l -v
+```
+Ghi lại:
+- **USB `VID:PID`** (ví dụ `04a9:2676` của Canon LBP2900, `03f0:002a` của HP P1102).
+- **`device-id`**: `MFG:...;MDL:...;CMD:...;` — trường `CMD:` cho biết ngôn ngữ máy in hiểu (`CAPT`, `ZJS`, `PCL5E`, `POSTSCRIPT`, `SPL`, `ESCPR`, `TSPL`, `ZPL`...).
+
+### Bước 2 — Tích hợp driver mới (chọn 1 trong 3 hướng)
+
+#### Hướng A — Cài thêm gói driver có sẵn trong kho Debian/Ubuntu
+Tìm gói driver phù hợp:
+```bash
+apt-cache search printer-driver
+```
+Cài đặt gói đó rồi khởi động lại CUPS (`sudo systemctl restart cups`). Muốn đưa vĩnh viễn vào bộ cài chung, thêm tên gói vào mảng `DRIVER_PKGS` trong [`install.sh`](install.sh) và trường `Recommends:` trong [`scripts/build-deb.sh`](scripts/build-deb.sh).
+
+#### Hướng B — Cài trực tiếp tệp `.ppd` hoặc biên dịch `.drv` của hãng
+Nhiều máy in nhiệt (Xprinter, TSC, Rongta, HPRT, Zebra) hoặc máy in văn phòng cung cấp sẵn tệp `.ppd` / `.drv` Linux:
+```bash
+# Chép tệp .ppd có sẵn vào thư mục model của CUPS
+sudo mkdir -p /usr/share/cups/model/custom
+sudo cp TenMayIn.ppd /usr/share/cups/model/custom/
+
+# Hoặc biên dịch nguồn .drv ra .ppd bằng ppdc
+sudo ppdc -d /usr/share/cups/model/custom ten-may-in.drv
+
+# Tải lại CUPS để Web UI tự nhận ngay
+sudo systemctl restart cups
+lpinfo -m | grep -i TenMayIn
+```
+
+#### Hướng C — Tự biên dịch bộ lọc CUPS (`rasterto*`) từ mã nguồn C/C++
+Áp dụng cho các driver mã nguồn mở trên GitHub chưa có gói APT (như các nhánh fork `captdriver` hỗ trợ `LBP3100`/`LBP6000`, `epson-inkjet-printer-escpr2`, driver máy in nhiệt...):
+
+1. Biên dịch nhị phân `rasterto<ten>` và cài vào `/usr/lib/cups/filter/` quyền `0755` (`root:root`):
+   ```bash
+   sudo install -Dm755 rastertomyprinter /usr/lib/cups/filter/rastertomyprinter
+   ```
+2. Đặt tệp `.ppd` tương ứng (có dòng `*cupsFilter: "application/vnd.cups-raster 0 rastertomyprinter"`) vào `/usr/share/cups/model/custom/`.
+3. Khởi động lại CUPS: `sudo systemctl restart cups`.
+4. Để tự động hóa cho người dùng khác, tạo script mới `scripts/install-<driver>.sh` (theo mẫu [`scripts/install-captdriver.sh`](scripts/install-captdriver.sh)) rồi gọi trong [`install.sh`](install.sh).
+
+### Bước 3 — Tăng điểm gợi ý driver tự động trên Web UI (Tùy chọn)
+
+Mở [`app/airprint_server.py`](app/airprint_server.py), tìm hàm `search_drivers(query)`:
+```python
+if "capt" in hay and "lbp" in query.lower():
+    score += 15
+if "brlaser" in hay and "brother" in query.lower():
+    score += 15
+# Thêm luật ưu tiên driver mới của bạn tại đây:
+if "myprinter" in hay and "mybrand" in query.lower():
+    score += 15
+```
+
+### Bước 4 — Tùy biến Web UI & đóng gói lại bản `.deb`
+
+- Mã nguồn giao diện nằm tại [`app/static/`](app/static/) (`index.html`, `style.css`, `app.js`) — HTML/CSS/JS thuần, chỉnh xong tải lại trang là thấy ngay, không cần bước build phức tạp.
+- Mã nguồn backend nằm tại [`app/airprint_server.py`](app/airprint_server.py).
+- Chạy thử nhanh ngay trên máy Linux:
+  ```bash
+  AIRPRINT_PORT=8088 python3 app/airprint_server.py
+  ```
+- Cập nhật số phiên bản trong [`VERSION`](VERSION) rồi đóng gói lại `.deb`:
+  ```bash
+  bash scripts/build-deb.sh
+  ```
+
+---
+
+## Cấu trúc thư mục dự án
+
+```text
+AirPrint-Linux/
+├── README.md                        # Tài liệu tiếng Anh (quốc tế)
+├── README.vi.md                     # Tài liệu tiếng Việt (tệp này)
+├── LICENSE                          # Giấy phép GNU GPL-3.0-or-later
+├── VERSION                          # Phiên bản phát hành (DD/MM/YYYY)
+├── install.sh                       # Bộ cài 1 lệnh đa nền tảng
+├── uninstall.sh                     # Trình gỡ cài đặt sạch
+├── app/
+│   ├── airprint_server.py           # Máy chủ HTTP/REST API & Web UI (Python 3 chuẩn)
+│   ├── usb_gadget_daemon.py         # Dịch vụ cầu nối /dev/g_printer0 → CUPS lp
+│   └── static/                      # Giao diện Obsidian Cyber Glass (index.html, style.css, app.js)
+├── scripts/
+│   ├── configure-cups.sh            # Mở CUPS mạng LAN :631, chia sẻ AirPrint & Avahi
+│   ├── install-captdriver.sh        # Tự biên dịch Canon CAPT (rastertocapt + PPD)
+│   ├── usb-gadget-bridge.sh         # Nạp & cấu hình module USB OTG g_printer
+│   └── build-deb.sh                 # Đóng gói tệp .deb Architecture: all vào dist/
+├── systemd/
+│   ├── airprint-webui.service       # Dịch vụ Web UI
+│   └── airprint-usb-gadget.service  # Dịch vụ cầu nối USB OTG (tùy chọn)
+├── docker/
+│   ├── Dockerfile                   # Container đa kiến trúc nền Debian
+│   ├── docker-compose.yml           # Chạy Docker mạng host + truyền USB
+│   └── entrypoint.sh                # Trình khởi chạy dịch vụ trong container
+└── dist/
+    └── airprint-linux_*_all.deb     # Gói .deb di động dựng sẵn
+```
+
+---
+
+## Bản quyền & ghi nhận
+
+- Phân phối theo giấy phép **GNU GPL-3.0-or-later** ([LICENSE](LICENSE)).
+- Dựa trên hệ sinh thái in ấn mã nguồn mở Linux: **OpenPrinting CUPS**, **Avahi**, **captdriver**, **foo2zjs**, **brlaser**, **SpliX**, **Gutenprint**, **HPLIP/HPIJS**, **epson-inkjet-printer-escpr**, **ptouch-driver**, **dymo-cups-drivers**.
+- Dự án cộng đồng độc lập, không liên kết hay được chứng nhận bởi Canon, HP, Brother, Epson, Samsung hoặc Apple.

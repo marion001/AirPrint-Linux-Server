@@ -1,0 +1,19 @@
+services:
+  airprint-linux:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: airprint-linux
+    restart: unless-stopped
+    network_mode: host
+    privileged: true
+    environment:
+      - AIRPRINT_PORT=8088
+    volumes:
+      - /dev/bus/usb:/dev/bus/usb
+      - cups_config:/etc/cups
+      - cups_spool:/var/spool/cups
+
+volumes:
+  cups_config:
+  cups_spool:
