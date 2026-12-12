@@ -154,6 +154,7 @@ const I18N = {
     stStopped: 'Paused',
     badgeDefault: 'Default',
     btnCopyIpp: 'Copy IPP',
+    btnCopyRaw: 'Copy 9100',
     btnTestPage: 'Test Page',
     btnRename: 'Rename',
     btnSetDefault: 'Set Default',
@@ -214,6 +215,9 @@ const I18N = {
     kvNoSensor: 'No sensor',
     kvServices: 'CUPS / Avahi / SANE',
     kvAutoPnp: 'USB Auto Plug-and-Play',
+    kvRaw9100: 'RAW TCP 9100+ (JetDirect)',
+    raw9100On: 'RAW TCP 9100: ON',
+    raw9100Off: 'RAW TCP 9100: OFF',
     kvEnabled: 'Enabled',
     kvDisabled: 'Disabled',
     kvUdc: 'USB OTG Controller (UDC)',
@@ -457,6 +461,7 @@ const I18N = {
     stStopped: 'Tạm dừng',
     badgeDefault: 'Mặc định',
     btnCopyIpp: 'Chép IPP',
+    btnCopyRaw: 'Chép 9100',
     btnTestPage: 'In trang thử',
     btnRename: 'Đổi tên',
     btnSetDefault: 'Đặt mặc định',
@@ -517,6 +522,9 @@ const I18N = {
     kvNoSensor: 'Không có cảm biến',
     kvServices: 'CUPS / Avahi / SANE',
     kvAutoPnp: 'Tự nhận USB (Plug & Play)',
+    kvRaw9100: 'RAW TCP 9100+ (JetDirect)',
+    raw9100On: 'RAW TCP 9100: BẬT',
+    raw9100Off: 'RAW TCP 9100: TẮT',
     kvEnabled: 'Đang bật',
     kvDisabled: 'Đang tắt',
     kvUdc: 'USB OTG (UDC)',
@@ -789,6 +797,10 @@ function renderState() {
             <code title="${esc(p.ipp_url)}">${esc(p.ipp_url)}</code>
             <button class="btn" data-copy="${esc(p.ipp_url)}">${esc(t('btnCopyIpp'))}</button>
           </div>
+          ${p.raw9100_addr ? `<div class="ipp-box raw-box">
+            <code title="JetDirect / AppSocket RAW TCP (${esc(p.raw9100_addr)})">RAW ${esc(p.raw9100_addr)}</code>
+            <button class="btn" data-copy="${esc(p.raw9100_addr)}">${esc(t('btnCopyRaw'))}</button>
+          </div>` : ''}
           <div class="p-actions">
             <button class="btn primary" data-act="test" data-name="${esc(p.name)}">${esc(t('btnTestPage'))}</button>
             <button class="btn" data-rename="${esc(p.name)}">${esc(t('btnRename'))}</button>
@@ -856,9 +868,13 @@ function renderState() {
     [t('kvTemp'), sys.temp_c != null ? `${sys.temp_c} °C` : t('kvNoSensor')],
     [t('kvServices'), `${sys.services.cups} / ${sys.services.avahi} / ${sys.sane_installed ? 'ready' : 'missing'}`],
     [t('kvAutoPnp'), sys.auto_add ? t('kvEnabled') : t('kvDisabled')],
+    [t('kvRaw9100'), sys.raw9100 ? `${t('kvEnabled')} (${Object.values(sys.raw9100_ports || {}).join(', ') || '9100'})` : t('kvDisabled')],
   ].map(([k, v]) => `<div class="kv"><span class="muted">${esc(k)}</span><b class="mono">${esc(v)}</b></div>`).join('');
 
   $('btnToggleAutoAdd').textContent = sys.auto_add ? t('autoAddOn') : t('autoAddOff');
+  if ($('btnToggleRaw9100')) {
+    $('btnToggleRaw9100').textContent = sys.raw9100 ? t('raw9100On') : t('raw9100Off');
+  }
 
   $('gadgetInfo').innerHTML = [
     [t('kvUdc'), sys.udc.length ? sys.udc.join(', ') : t('kvNoUdc')],
@@ -1471,6 +1487,15 @@ $('btnToggleAutoUpd').onclick = async () => {
     void refresh();
   } catch (err) { toast(err.message, 'err'); }
 };
+if ($('btnToggleRaw9100')) {
+  $('btnToggleRaw9100').onclick = async () => {
+    const act = state.system?.raw9100 ? 'raw9100_off' : 'raw9100_on';
+    try {
+      await api('/api/system/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: act }) });
+      void refresh(true);
+    } catch (err) { toast(err.message, 'err'); }
+  };
+}
 $('btnRestartCups').onclick = async () => {
   try {
     await api('/api/system/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'restart_cups' }) });

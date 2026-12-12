@@ -7,21 +7,21 @@ Turn any **Armbian** board (Amlogic S905W/S905X TV Box, Orange Pi, NanoPi, Banan
 Includes **CUPS + Avahi AirPrint/mDNS**, **USB Plug-and-Play auto-setup (`udev`)**, **SANE Document Scanner + Wireless AirScan (`eSCL`) + 1-Click Photocopy**, a curated stack of **open-source multi-vendor printer drivers** (Canon CAPT, HP `foo2zjs`/`hpijs`, Brother `brlaser`, Samsung/Xerox `SpliX`, Epson `ESC/P-R`, `Gutenprint`, Brother `P-Touch`/`QL`, `DYMO`, `IPP Everywhere`, `Raw Queue`), a lightweight **bilingual (EN/VI) Obsidian Cyber Glass Web UI** on port `:8088`, and an optional **Linux USB Printer Gadget (`g_printer`) bridge** so you can print via **Wi-Fi AirPrint and direct PC USB simultaneously**.
 
 - **Author & Maintainer:** [Vũ Tuyển](https://www.facebook.com/TWFyaW9uMDAx)
-- **Version:** `12/12/2026-1`
+- **Version:** `12/12/2026-2`
 - **License:** GNU GPL-3.0-or-later ([LICENSE](LICENSE))
 - **Ultra-compact ESP32-S3 microcontroller edition (no Linux required):** https://github.com/marion001/ESP32s3_N16R8-AirPrint
 
 ```text
-  iOS / macOS / Windows / Android / Browser           Direct PC USB Cable (Optional)
-                 │  Wi-Fi / LAN (mDNS + IPP :631 + Web :8088)         │
-                 ▼                                                    ▼
-      ┌─────────────────────────────────────────────────────────────────────┐
-      │                Armbian / Raspberry Pi / Linux SBC                   │
-      │  • Obsidian Cyber Glass Web UI (:8088, pure Python 3, ~15 MB RAM)   │
-      │  • CUPS 2.4+ Spooler (:631) + Avahi AirPrint / Bonjour              │
-      │  • Open-Source Drivers: captdriver, foo2zjs, brlaser, splix, ...    │
-      │  • Optional USB OTG Gadget (/dev/g_printer0 → CUPS lp bridge)       │
-      └─────────────────────────────────────────────────────────────────────┘
+  iOS / macOS / Windows / Android / Browser / POS    Direct PC USB Cable (Optional)
+                 │  Wi-Fi / LAN (mDNS + IPP :631 + RAW :9100+ + Web :8088)   │
+                 ▼                                                           ▼
+      ┌───────────────────────────────────────────────────────────────────────────┐
+      │                Armbian / Raspberry Pi / Linux SBC                         │
+      │  • Obsidian Cyber Glass Web UI (:8088, pure Python 3, ~15 MB RAM)         │
+      │  • CUPS 2.4+ Spooler (:631) + RAW TCP 9100+ Bridge + Avahi AirPrint       │
+      │  • Open-Source Drivers: captdriver, foo2zjs, brlaser, splix, ...          │
+      │  • Optional USB OTG Gadget (/dev/g_printer0 → CUPS lp bridge)             │
+      └───────────────────────────────────────────────────────────────────────────┘
                  │  USB Host Ports (1–4+ printers via USB Hub)
                  ▼
       Canon LBP2900 / HP P1102 / Brother HL / Epson / Thermal Label Printers
@@ -32,7 +32,8 @@ Includes **CUPS + Avahi AirPrint/mDNS**, **USB Plug-and-Play auto-setup (`udev`)
 ## Key Features
 
 - **Ultra-lightweight & Cross-Architecture (`Architecture: all`):** Pure **Python 3 standard library** backend (~15 MB RAM, zero Node.js / pip / external Python dependencies; fully compatible with Python 3.10–3.13 including Debian Trixie).
-- **Multi-Printer Hub:** Attach multiple USB printers (directly or via a powered USB hub) to a single board and share all of them over AirPrint & IPP simultaneously.
+- **Multi-Printer Hub:** Attach multiple USB printers (directly or via a powered USB hub) to a single board and share all of them over AirPrint, IPP (`:631`), and **RAW TCP `9100+`** simultaneously.
+- **Built-in Multi-Printer RAW TCP `9100+` (JetDirect / AppSocket) Bridge:** Automatically assigns port **`9100`** to the default CUPS printer and **`9101`, `9102`, ...** to additional printers, advertised via Avahi (`_pdl-datastream._tcp`) with one-click **`Copy 9100`** on every printer card. Incoming jobs spool cleanly through CUPS (`-o raw` for native Windows/POS/Thermal/PCL/PS streams, automatic filter rendering for raw `%PDF-`) so there is **zero USB lock conflict with AirPrint** and every RAW job appears live in the Web UI queue (toggleable via `AIRPRINT_RAW9100=1/0` or System tab).
 - **USB Plug-and-Play Auto-Setup (`udev`):** Plug in any supported USB printer and `99-airprint-usb-autopnp.rules` + `auto-add-usb-printer.py` automatically detects the device, picks the highest-scoring open-source PPD (`captdriver`, `foo2zjs`, `brlaser`, `splix`, `gutenprint`, `ptouch`, `dymo`, `everywhere`, `raw`), creates a shared CUPS queue, and advertises it on AirPrint with zero clicks (toggleable via `AIRPRINT_AUTO_ADD=1/0`).
 - **Wireless Document Scanner & 1-Click Photocopy (SANE + AirScan eSCL):**
   - Scan from any USB or network multifunction printer/scanner supported by **SANE** (`sane-utils` + `sane-airscan`) directly in the browser to **JPEG, PNG, or PDF** at `75 / 150 / 300 / 600 DPI` (Color / Grayscale / B&W, Flatbed or ADF).

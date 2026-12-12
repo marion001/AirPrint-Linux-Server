@@ -11,6 +11,7 @@ import ctypes
 import glob
 import hashlib
 import hmac
+import html as html_mod
 import io
 import json
 import mimetypes
@@ -42,6 +43,7 @@ ENV_FILE = Path("/etc/default/airprint-linux")
 
 HOST = os.environ.get("AIRPRINT_HOST", "0.0.0.0")
 PORT = int(os.environ.get("AIRPRINT_PORT", "8088"))
+RAW9100_BASE_PORT = int(os.environ.get("AIRPRINT_RAW9100_BASE", "9100"))
 MAX_UPLOAD_BYTES = int(os.environ.get("AIRPRINT_MAX_UPLOAD_MB", "100")) * 1024 * 1024
 
 _default_scans_dir = Path(os.environ.get("AIRPRINT_SCANS_DIR", "/var/lib/airprint-linux/scans"))
@@ -259,6 +261,8 @@ def get_system_info() -> dict:
         "gadget_raw": read_env_flag("AIRPRINT_GADGET_RAW", "0") in ("1", "true", "yes", "on"),
         "usb_devices": usb_devices,
         "auto_add": read_env_flag("AIRPRINT_AUTO_ADD", "1") not in ("0", "false", "no", "off"),
+        "raw9100": is_raw9100_enabled(),
+        "raw9100_ports": RAW9100.get_map(),
         "auto_update": read_env_flag("AIRPRINT_AUTO_UPDATE", "1") not in ("0", "false", "no", "off"),
         "cups_debug": "LogLevel debug" in read_text("/etc/cups/cupsd.conf"),
         "update_available": bool(_UPDATE_STATE.get("update_available")),
@@ -631,13 +635,259 @@ def list_printers() -> list[dict]:
                 "shared": True,
             })
 
-    # Attach live IPP URL and hardware/USB/CUPS alert classification
+    # Attach live IPP URL, RAW TCP 9100+ port, and hardware/USB/CUPS alert classification
     ip = get_primary_ip()
     usb_devs = _scan_sysfs_usb_devices()
+    raw_ports = RAW9100.sync(printers)
     for p in printers:
         p["ipp_url"] = f"http://{ip}:631/printers/{p['name']}"
+        rport = raw_ports.get(p["name"])
+        p["raw9100_port"] = rport
+        p["raw9100_addr"] = f"{ip}:{rport}" if rport else ""
         p["alert"] = classify_printer_alert(p, usb_devs)
     return printers
+
+
+# ---------------------------------------------------------------------------
+# Multi-Printer RAW TCP 9100+ (JetDirect / AppSocket) -> CUPS Spooler Bridge
+# ---------------------------------------------------------------------------
+AVAHI_RAW9100_SERVICE = Path("/etc/avahi/services/airprint-raw9100.service")
+
+
+def is_raw9100_enabled() -> bool:
+    return read_env_flag("AIRPRINT_RAW9100", "1") not in ("0", "false", "no", "off")
+
+
+class Raw9100Manager:
+    """Listens on TCP 9100, 9101, ... (one port per CUPS printer, default = 9100)
+    and spools incoming jobs cleanly through CUPS (zero USB lock conflict)."""
+
+    MAX_PORTS = 16
+    CHUNK_SIZE = 65536
+    IDLE_TIMEOUT_S = 30.0
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._servers: dict[int, socket.socket] = {}
+        self._port_target: dict[int, str] = {}
+        self._printer_port: dict[str, int] = {}
+        self._avahi_sig = ""
+
+    def get_map(self) -> dict[str, int]:
+        with self._lock:
+            return dict(self._printer_port)
+
+    def stop_all(self) -> None:
+        with self._lock:
+            sockets = list(self._servers.values())
+            self._servers.clear()
+            self._port_target.clear()
+            self._printer_port.clear()
+        for s in sockets:
+            try:
+                s.close()
+            except OSError:
+                pass
+
+    def _update_avahi(self, mapping: list[tuple[int, str, str]]) -> None:
+        sig = json.dumps(mapping, sort_keys=True)
+        if sig == self._avahi_sig:
+            return
+        self._avahi_sig = sig
+        if not AVAHI_RAW9100_SERVICE.parent.is_dir():
+            return
+        try:
+            if not mapping:
+                if AVAHI_RAW9100_SERVICE.exists():
+                    AVAHI_RAW9100_SERVICE.unlink()
+                return
+            lines = [
+                '<?xml version="1.0" standalone="no"?>',
+                '<!DOCTYPE service-group SYSTEM "avahi-service.dtd">',
+                "<service-group>",
+                '  <name replace-wildcards="yes">AirPrint RAW9100 on %h</name>',
+            ]
+            for port, pname, desc in mapping:
+                ty = html_mod.escape(desc or pname)
+                note = html_mod.escape(f"CUPS RAW TCP :{port} ({pname})")
+                lines.extend([
+                    "  <service>",
+                    "    <type>_pdl-datastream._tcp</type>",
+                    f"    <port>{port}</port>",
+                    "    <txt-record>txtvers=1</txt-record>",
+                    "    <txt-record>qtotal=1</txt-record>",
+                    f"    <txt-record>ty={ty}</txt-record>",
+                    f"    <txt-record>note={note}</txt-record>",
+                    "    <txt-record>pdl=application/octet-stream,application/pdf,application/postscript</txt-record>",
+                    "    <txt-record>Transparent=T</txt-record>",
+                    "    <txt-record>Binary=T</txt-record>",
+                    "    <txt-record>TBCP=F</txt-record>",
+                    "  </service>",
+                ])
+            lines.append("</service-group>\n")
+            AVAHI_RAW9100_SERVICE.write_text("\n".join(lines), encoding="utf-8")
+        except OSError:
+            pass
+
+    def sync(self, printers: list[dict]) -> dict[str, int]:
+        if not is_raw9100_enabled():
+            self.stop_all()
+            self._update_avahi([])
+            return {}
+
+        # Default printer always takes base port 9100; others follow deterministically by name.
+        ordered = sorted(printers, key=lambda x: (0 if x.get("default") else 1, str(x.get("name") or "").lower()))
+        desired: dict[int, tuple[str, str]] = {}
+        for idx, p in enumerate(ordered[: self.MAX_PORTS]):
+            name = str(p.get("name") or "")
+            if not name or not RE_PRINTER.match(name):
+                continue
+            port = RAW9100_BASE_PORT + idx
+            desired[port] = (name, str(p.get("description") or name))
+
+        to_close: list[socket.socket] = []
+        avahi_entries: list[tuple[int, str, str]] = []
+        with self._lock:
+            for port in list(self._servers.keys()):
+                if port not in desired:
+                    to_close.append(self._servers.pop(port))
+                    self._port_target.pop(port, None)
+
+            new_printer_port: dict[str, int] = {}
+            for port, (pname, desc) in desired.items():
+                self._port_target[port] = pname
+                if port not in self._servers:
+                    sock = self._open_listener(port)
+                    if sock is not None:
+                        self._servers[port] = sock
+                        threading.Thread(
+                            target=self._accept_loop,
+                            args=(sock, port),
+                            name=f"raw9100-{port}",
+                            daemon=True,
+                        ).start()
+                if port in self._servers:
+                    new_printer_port[pname] = port
+                    avahi_entries.append((port, pname, desc))
+            self._printer_port = new_printer_port
+            result = dict(new_printer_port)
+
+        for s in to_close:
+            try:
+                s.close()
+            except OSError:
+                pass
+        self._update_avahi(avahi_entries)
+        return result
+
+    def _open_listener(self, port: int) -> socket.socket | None:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            sock.bind((HOST, port))
+            sock.listen(8)
+            sock.settimeout(1.0)
+            print(f"RAW TCP 9100 bridge listening on {HOST}:{port}", flush=True)
+            return sock
+        except OSError as exc:
+            print(f"RAW TCP :{port} bind failed: {exc}", flush=True)
+            try:
+                sock.close()
+            except OSError:
+                pass
+            return None
+
+    def _accept_loop(self, sock: socket.socket, port: int) -> None:
+        while True:
+            try:
+                conn, addr = sock.accept()
+            except socket.timeout:
+                with self._lock:
+                    if self._servers.get(port) is not sock:
+                        break
+                continue
+            except OSError:
+                break
+            threading.Thread(
+                target=self._handle_client,
+                args=(conn, addr, port),
+                name=f"raw9100-job-{port}",
+                daemon=True,
+            ).start()
+
+    def _handle_client(self, conn: socket.socket, addr: tuple, port: int) -> None:
+        peer_ip = addr[0] if addr else "unknown"
+        with self._lock:
+            printer = self._port_target.get(port, "")
+        if not printer or not RE_PRINTER.match(printer):
+            try:
+                conn.close()
+            except OSError:
+                pass
+            return
+
+        max_bytes = max(MAX_UPLOAD_BYTES, 256 * 1024 * 1024)
+        proc: subprocess.Popen | None = None
+        total = 0
+        mode = "raw"
+        try:
+            conn.settimeout(self.IDLE_TIMEOUT_S)
+            first = conn.recv(self.CHUNK_SIZE)
+            if not first:
+                # Empty TCP probe / Windows port check: ignore without creating a ghost CUPS job
+                return
+
+            # Auto-render PDF through CUPS filters (works even on Canon CAPT/GDI),
+            # pass all native printer languages (PCL/PS/TSPL/ZPL/ESC-POS/brlaser/ZjStream) raw.
+            is_pdf = first.lstrip().startswith(b"%PDF-")
+            mode = "pdf" if is_pdf else "raw"
+            cmd = ["lp", "-d", printer, "-t", f"RAW-{port} ({peer_ip})"]
+            if not is_pdf:
+                cmd.extend(["-o", "raw"])
+            proc = subprocess.Popen(
+                cmd,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            assert proc.stdin is not None
+            proc.stdin.write(first)
+            total += len(first)
+
+            while total < max_bytes:
+                try:
+                    chunk = conn.recv(self.CHUNK_SIZE)
+                except socket.timeout:
+                    break
+                if not chunk:
+                    break
+                proc.stdin.write(chunk)
+                total += len(chunk)
+
+            proc.stdin.close()
+            out, err = proc.communicate(timeout=30)
+            out_s = (out or b"").decode("utf-8", "ignore").strip()
+            err_s = (err or b"").decode("utf-8", "ignore").strip()
+            print(
+                f"RAW TCP :{port} -> {printer} ({peer_ip}, {total} B, {mode}, rc={proc.returncode}) {out_s or err_s}",
+                flush=True,
+            )
+            trigger_state_refresh()
+        except Exception as exc:
+            print(f"RAW TCP :{port} -> {printer} error ({peer_ip}, {total} B): {exc}", flush=True)
+            if proc and proc.poll() is None:
+                try:
+                    proc.kill()
+                except OSError:
+                    pass
+        finally:
+            try:
+                conn.close()
+            except OSError:
+                pass
+
+
+RAW9100 = Raw9100Manager()
 
 
 _DOC_FMT_LABELS = {
@@ -894,6 +1144,7 @@ def _publish_state(snap: dict, force: bool = False) -> bytes:
         "services": snap.get("system", {}).get("services"),
         "scan_busy": snap.get("system", {}).get("scan_busy"),
         "auto_add": snap.get("system", {}).get("auto_add"),
+        "raw9100": snap.get("system", {}).get("raw9100"),
         "gadget": snap.get("system", {}).get("gadget"),
         "cups_debug": snap.get("system", {}).get("cups_debug"),
     }
@@ -2251,6 +2502,19 @@ class AirPrintHandler(BaseHTTPRequestHandler):
         elif action == "auto_add_off":
             ok = write_env_flag("AIRPRINT_AUTO_ADD", "0")
             rc, err = (0, "") if ok else (1, "Cannot write /etc/default/airprint-linux")
+        elif action == "raw9100_on":
+            ok = write_env_flag("AIRPRINT_RAW9100", "1")
+            if ok:
+                list_printers()
+                trigger_state_refresh()
+            rc, err = (0, "") if ok else (1, "Cannot write /etc/default/airprint-linux")
+        elif action == "raw9100_off":
+            ok = write_env_flag("AIRPRINT_RAW9100", "0")
+            if ok:
+                RAW9100.stop_all()
+                RAW9100.sync([])
+                trigger_state_refresh()
+            rc, err = (0, "") if ok else (1, "Cannot write /etc/default/airprint-linux")
         elif action == "auto_update_on":
             ok = write_env_flag("AIRPRINT_AUTO_UPDATE", "1")
             rc, err = (0, "") if ok else (1, "Cannot write /etc/default/airprint-linux")
@@ -2302,6 +2566,7 @@ def main() -> None:
     except KeyboardInterrupt:
         pass
     finally:
+        RAW9100.stop_all()
         server.server_close()
 
 

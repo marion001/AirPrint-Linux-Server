@@ -7,21 +7,21 @@ Biến mọi bo mạch **Armbian** (TV Box Amlogic S905W/S905X/S905X3, Rockchip 
 Tích hợp trọn bộ **CUPS + Avahi AirPrint/mDNS**, **tự động nhận máy in USB Plug-and-Play (`udev`)**, **Quét tài liệu SANE + AirScan (`eSCL`) + Photocopy 1 chạm**, **kho driver mã nguồn mở đa hãng** (Canon CAPT, HP `foo2zjs`/`hpijs`, Brother `brlaser`, Samsung/Xerox `SpliX`, Epson `ESC/P-R`, `Gutenprint`, Brother `P-Touch`/`QL`, `DYMO`, `IPP Everywhere`, `Raw Queue`), **giao diện Web `Obsidian Cyber Glass` song ngữ Anh / Việt (mặc định tiếng Anh)** siêu nhẹ trên cổng `:8088` và tùy chọn **cầu nối USB Printer Gadget (`g_printer`)** cho phép **vừa in không dây Wi-Fi/AirPrint vừa cắm cáp USB in trực tiếp từ PC**.
 
 - **Phát triển & tùy biến:** [Vũ Tuyển](https://www.facebook.com/TWFyaW9uMDAx)
-- **Phiên bản:** `12/12/2026-1`
+- **Phiên bản:** `12/12/2026-2`
 - **Giấy phép:** GNU GPL-3.0-or-later ([LICENSE](LICENSE))
 - **Phiên bản vi điều khiển siêu gọn trên ESP32-S3 N16R8 (không cần Linux):** https://github.com/marion001/ESP32s3_N16R8-AirPrint
 
 ```text
-  iOS / macOS / Windows / Android / Trình duyệt       Cáp USB trực tiếp từ PC (Tùy chọn)
-                 │  Wi-Fi / LAN (mDNS + IPP :631 + Web :8088)          │
-                 ▼                                                     ▼
-      ┌──────────────────────────────────────────────────────────────────────┐
-      │               Bo mạch Armbian / Raspberry Pi / Linux                 │
-      │  • Web UI Obsidian Cyber Glass (:8088, Python 3 chuẩn, ~15 MB RAM)   │
-      │  • CUPS 2.4+ Hàng đợi in (:631) + Avahi AirPrint / Bonjour           │
-      │  • Driver mã nguồn mở: captdriver, foo2zjs, brlaser, splix, ...      │
-      │  • Tùy chọn USB OTG Gadget (/dev/g_printer0 → hàng đợi CUPS lp)      │
-      └──────────────────────────────────────────────────────────────────────┘
+  iOS / macOS / Windows / Android / Trình duyệt / POS    Cáp USB trực tiếp từ PC (Tùy chọn)
+                 │  Wi-Fi / LAN (mDNS + IPP :631 + RAW :9100+ + Web :8088)    │
+                 ▼                                                            ▼
+      ┌────────────────────────────────────────────────────────────────────────────┐
+      │               Bo mạch Armbian / Raspberry Pi / Linux                       │
+      │  • Web UI Obsidian Cyber Glass (:8088, Python 3 chuẩn, ~15 MB RAM)         │
+      │  • CUPS 2.4+ Hàng đợi in (:631) + RAW TCP 9100+ Bridge + Avahi AirPrint    │
+      │  • Driver mã nguồn mở: captdriver, foo2zjs, brlaser, splix, ...            │
+      │  • Tùy chọn USB OTG Gadget (/dev/g_printer0 → hàng đợi CUPS lp)            │
+      └────────────────────────────────────────────────────────────────────────────┘
                  │  Cổng USB Host (cắm 1–4+ máy in hoặc qua USB Hub)
                  ▼
       Canon LBP2900 / HP P1102 / Brother HL / Epson / Máy in tem nhiệt
@@ -32,7 +32,8 @@ Tích hợp trọn bộ **CUPS + Avahi AirPrint/mDNS**, **tự động nhận m�
 ## Tính năng nổi bật
 
 - **Đa nền tảng & siêu nhẹ (`Architecture: all`):** Backend viết hoàn toàn bằng **Python 3 thư viện chuẩn** (~15 MB RAM, không cần Node.js hay cài gói `pip`; tương thích hoàn toàn Python 3.10–3.13 kể cả Debian Trixie).
-- **Quản lý nhiều máy in USB cùng lúc:** Cắm đồng thời 2–4 máy in (hoặc mở rộng qua USB Hub có nguồn) vào chung một cục Armbian và chia sẻ AirPrint tất cả cùng lúc.
+- **Quản lý nhiều máy in USB cùng lúc:** Cắm đồng thời 2–4 máy in (hoặc mở rộng qua USB Hub có nguồn) vào chung một cục Armbian và chia sẻ đồng thời qua AirPrint, IPP (`:631`) và **RAW TCP `9100+`**.
+- **Tích hợp cầu nối RAW TCP `9100+` đa máy in (JetDirect / AppSocket):** Tự động gán cổng **`9100`** cho máy in mặc định và **`9101`, `9102`...** cho các máy in USB tiếp theo, tự quảng bá Avahi `_pdl-datastream._tcp` kèm nút **`Chép 9100`** ngay trên từng thẻ máy in. Mọi lệnh in từ Windows (**Standard TCP/IP Port 9100**), KiotViet, Sapo, Bartender đều đi qua hàng đợi CUPS (`-o raw` cho luồng gốc hãng/nhiệt/PCL/PS, tự dựng hình cho luồng `%PDF-`) nên **không bao giờ tranh chấp cổng USB với AirPrint** và hiển thị trực tiếp trong lịch sử Web UI (bật/tắt 1 chạm ở tab Hệ thống hoặc `AIRPRINT_RAW9100=1/0`).
 - **Tự động nhận máy in USB Plug-and-Play (`udev`):** Cắm cáp USB bất kỳ máy in nào vào board, luật `99-airprint-usb-autopnp.rules` + `auto-add-usb-printer.py` sẽ tự quét `lpinfo`, chấm điểm chọn đúng driver PPD chuẩn nhất (`captdriver`, `foo2zjs`, `brlaser`, `splix`, `gutenprint`, `ptouch`, `dymo`, `everywhere`, `raw`) rồi tự tạo hàng đợi CUPS + phát AirPrint ngay mà không cần thao tác tay (có thể bật/tắt bằng nút trên Web UI hoặc `AIRPRINT_AUTO_ADD=1/0`).
 - **Quét tài liệu không dây & Photocopy 1 chạm (SANE + AirScan eSCL):**
   - Quét trực tiếp từ mọi máy scan / máy in đa năng USB & mạng được **SANE** hỗ trợ (`sane-utils` + `sane-airscan`) sang **JPEG, PNG hoặc PDF** ở `75 / 150 / 300 / 600 DPI` (Màu / Thang xám / Đen trắng, mặt kính hoặc khay ADF).

@@ -84,12 +84,14 @@ AIRPRINT_HOST=0.0.0.0
 AIRPRINT_PORT=${PORT}
 AIRPRINT_MAX_UPLOAD_MB=100
 AIRPRINT_AUTO_ADD=1
+AIRPRINT_RAW9100=1
 AIRPRINT_AUTO_UPDATE=1
 AIRPRINT_GADGET_PRINTER=
 AIRPRINT_GADGET_RAW=0
 EOF
 else
   grep -q '^AIRPRINT_AUTO_ADD=' /etc/default/airprint-linux || printf '\nAIRPRINT_AUTO_ADD=1\n' >> /etc/default/airprint-linux
+  grep -q '^AIRPRINT_RAW9100=' /etc/default/airprint-linux || printf 'AIRPRINT_RAW9100=1\n' >> /etc/default/airprint-linux
   grep -q '^AIRPRINT_AUTO_UPDATE=' /etc/default/airprint-linux || printf 'AIRPRINT_AUTO_UPDATE=1\n' >> /etc/default/airprint-linux
 fi
 

@@ -26,6 +26,7 @@ mkdir -p "${PKG}/DEBIAN" \
 
 cp -rf "${ROOT}/app" "${PKG}/opt/airprint-linux/"
 cp -rf "${ROOT}/scripts" "${PKG}/opt/airprint-linux/"
+find "${PKG}/opt/airprint-linux" -name '__pycache__' -o -name '*.pyc' | xargs -r rm -rf
 cp -f "${ROOT}/VERSION" "${PKG}/opt/airprint-linux/VERSION"
 chmod 755 "${PKG}/opt/airprint-linux/app/airprint_server.py" \
           "${PKG}/opt/airprint-linux/app/usb_gadget_daemon.py" \
@@ -41,6 +42,7 @@ AIRPRINT_HOST=0.0.0.0
 AIRPRINT_PORT=8088
 AIRPRINT_MAX_UPLOAD_MB=100
 AIRPRINT_AUTO_ADD=1
+AIRPRINT_RAW9100=1
 AIRPRINT_AUTO_UPDATE=1
 AIRPRINT_GADGET_PRINTER=
 AIRPRINT_GADGET_RAW=0
