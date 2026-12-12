@@ -999,12 +999,16 @@ class AirPrintHandler(BaseHTTPRequestHandler):
 
         # Static assets
         rel = "index.html" if path in ("/", "") else path.lstrip("/")
+        if rel == "favicon.ico":
+            rel = "favicon.svg"
         target = (STATIC_DIR / rel).resolve()
         if not str(target).startswith(str(STATIC_DIR.resolve())) or not target.is_file():
             target = STATIC_DIR / "index.html"
         data = target.read_bytes()
         ctype, _ = mimetypes.guess_type(str(target))
-        if not ctype:
+        if target.suffix.lower() == ".svg":
+            ctype = "image/svg+xml"
+        elif not ctype:
             ctype = "application/octet-stream"
         if ctype.startswith(("text/", "application/javascript")):
             ctype += "; charset=utf-8"
