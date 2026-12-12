@@ -797,9 +797,12 @@ function renderState() {
             <code title="${esc(p.ipp_url)}">${esc(p.ipp_url)}</code>
             <button class="btn" data-copy="${esc(p.ipp_url)}">${esc(t('btnCopyIpp'))}</button>
           </div>
-          ${p.raw9100_addr ? `<div class="ipp-box raw-box">
-            <code title="JetDirect / AppSocket RAW TCP (${esc(p.raw9100_addr)})">RAW ${esc(p.raw9100_addr)}</code>
-            <button class="btn" data-copy="${esc(p.raw9100_addr)}">${esc(t('btnCopyRaw'))}</button>
+          ${p.raw9100_addr ? `<div class="raw-wrap">
+            <div class="raw-lbl small muted">RAW TCP ${esc(p.raw9100_port)} (JetDirect)</div>
+            <div class="ipp-box raw-box">
+              <code title="${esc(p.raw9100_addr)}">${esc(p.raw9100_addr)}</code>
+              <button class="btn" data-copy="${esc(p.raw9100_addr)}">${esc(t('btnCopyRaw'))}</button>
+            </div>
           </div>` : ''}
           <div class="p-actions">
             <button class="btn primary" data-act="test" data-name="${esc(p.name)}">${esc(t('btnTestPage'))}</button>

@@ -197,6 +197,22 @@ def make_queue_name(make_model: str, device_id: str, used: set[str]) -> str:
     return candidate
 
 
+def extract_usb_serial(uri: str) -> str:
+    m = re.search(r"[?&]serial=([^&\s]+)", uri or "", re.IGNORECASE)
+    return m.group(1).strip().lower() if m else ""
+
+
+def is_placeholder_usb_device(dev: dict) -> bool:
+    uri_low = (dev.get("uri") or "").lower()
+    mm_low = (dev.get("make_model") or "").strip().lower()
+    id_map = parse_device_id(dev.get("device_id") or "")
+    mdl = id_map.get("MDL", id_map.get("MODEL", "")).strip()
+    # Canon CAPT printers briefly advertise "CAPT USB Device" / "Unknown" while waking up
+    if not mdl and (mm_low in ("", "unknown") or "capt%20usb%20device" in uri_low or "capt usb device" in uri_low):
+        return True
+    return False
+
+
 def auto_add_all(delay: float = 0.0, force: bool = False) -> dict:
     if not force and read_env_flag("AIRPRINT_AUTO_ADD", "1") in ("0", "false", "no", "off"):
         return {"ok": True, "skipped": True, "added": [], "reason": "auto-add disabled"}
@@ -214,8 +230,21 @@ def auto_add_all(delay: float = 0.0, force: bool = False) -> dict:
             time.sleep(delay)
 
         used_names, used_uris = existing_queues()
+        used_serials = {s for u in used_uris if len(s := extract_usb_serial(u)) >= 4}
         usb_devices = discover_usb_printers()
-        pending = [d for d in usb_devices if d["uri"] not in used_uris]
+        pending: list[dict] = []
+        seen_serials = set(used_serials)
+        for d in usb_devices:
+            if d["uri"] in used_uris:
+                continue
+            ser = extract_usb_serial(d["uri"])
+            if len(ser) >= 4 and ser in seen_serials:
+                continue
+            if is_placeholder_usb_device(d):
+                continue
+            if len(ser) >= 4:
+                seen_serials.add(ser)
+            pending.append(d)
         if not pending:
             return {"ok": True, "added": [], "found_usb": len(usb_devices)}
 

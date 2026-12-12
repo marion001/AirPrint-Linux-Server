@@ -288,6 +288,8 @@ h2 { margin: 0; font-size: 1.05rem; color: #f8fafc; }
   white-space: nowrap;
   color: #bae6fd;
 }
+.raw-wrap { display: grid; gap: 4px; }
+.raw-lbl { font-size: 0.74rem; font-weight: 600; letter-spacing: 0.02em; }
 .ipp-box.raw-box code { color: #c7d2fe; }
 .ipp-box .btn { flex-shrink: 0; min-height: 30px; padding: 5px 10px; font-size: 0.78rem; }
 .p-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 2px; }

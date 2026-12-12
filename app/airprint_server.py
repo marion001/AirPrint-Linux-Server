@@ -1861,7 +1861,7 @@ class AirPrintHandler(BaseHTTPRequestHandler):
             ctype += "; charset=utf-8"
         self.send_response(200)
         self.send_header("Content-Type", ctype)
-        self.send_header("Cache-Control", "no-cache" if target.name == "index.html" else "public, max-age=3600")
+        self.send_header("Cache-Control", "no-cache" if target.name in ("index.html", "app.js", "style.css") else "public, max-age=3600")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
