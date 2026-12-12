@@ -88,8 +88,8 @@ Choose the method that best fits your system.
 Works on **Armbian, Raspberry Pi OS, Debian, and Ubuntu** (`arm64` / `armhf` / `amd64`). Installs CUPS, Avahi AirPrint, all open-source drivers in a single fast APT batch, compiles **`captdriver`** natively for your CPU, and enables the systemd services:
 
 ```bash
-git clone https://github.com/marion001/AirPrint-Linux.git
-cd AirPrint-Linux
+git clone https://github.com/marion001/AirPrint-Linux-Server.git
+cd AirPrint-Linux-Server
 sudo bash install.sh
 ```
 
@@ -288,7 +288,7 @@ if "myprinter" in hay and "mybrand" in query.lower():
 ## Project Layout
 
 ```text
-AirPrint-Linux/
+AirPrint-Linux-Server/
 ├── README.md                        # English documentation (this file)
 ├── README.vi.md                     # Vietnamese documentation
 ├── LICENSE                          # GNU GPL-3.0-or-later

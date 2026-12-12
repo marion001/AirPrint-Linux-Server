@@ -86,8 +86,8 @@ Nhờ chạy đầy đủ hệ sinh thái bộ lọc CUPS gốc trên Linux, **A
 Tự động cài CUPS, Avahi AirPrint, toàn bộ kho driver đa hãng trong 1 lần gọi APT, tự biên dịch **`captdriver`** theo đúng kiến trúc CPU và kích hoạt dịch vụ `systemd`:
 
 ```bash
-git clone https://github.com/marion001/AirPrint-Linux.git
-cd AirPrint-Linux
+git clone https://github.com/marion001/AirPrint-Linux-Server.git
+cd AirPrint-Linux-Server
 sudo bash install.sh
 ```
 
@@ -286,7 +286,7 @@ if "myprinter" in hay and "mybrand" in query.lower():
 ## Cấu trúc thư mục dự án
 
 ```text
-AirPrint-Linux/
+AirPrint-Linux-Server/
 ├── README.md                        # Tài liệu tiếng Anh (quốc tế)
 ├── README.vi.md                     # Tài liệu tiếng Việt (tệp này)
 ├── LICENSE                          # Giấy phép GNU GPL-3.0-or-later
