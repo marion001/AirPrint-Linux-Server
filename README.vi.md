@@ -62,7 +62,7 @@ Tích hợp trọn bộ **CUPS + Avahi AirPrint/mDNS**, **tự động nhận m�
 
 ## Toàn bộ danh sách thiết bị máy in được hỗ trợ hiện tại
 
-Nhờ chạy đầy đủ hệ sinh thái bộ lọc CUPS gốc trên Linux, **AirPrint Linux** hỗ trợ **hàng nghìn dòng máy in USB và mạng LAN** ngay sau khi cài đặt:
+Nhờ chạy đầy đủ hệ sinh thái bộ lọc CUPS gốc trên Linux, một bản cài đặt chuẩn của **AirPrint-Linux-Server** nạp sẵn **5.413+ hồ sơ driver máy in PPD** (`lpinfo -m | wc -l`) ngay sau khi cài (gồm 3.590 Gutenprint, 1.049 HPIJS/brlaser/SpliX/c2esp, 586 Epson ESC/P-R, 98 foo2zjs, 36 Brother P-Touch/QL, 25 DYMO, 14 Canon CARPS, 2 Canon CAPT + IPP Everywhere + Raw Queue + trợ lý Canon UFR II):
 
 | Bộ Driver | Gói / Nguồn | Giao thức | Hãng & Các dòng máy in hỗ trợ tiêu biểu |
 |---|---|---|---|
@@ -358,8 +358,12 @@ AirPrint-Linux-Server/
 
 ---
 
-## Bản quyền & ghi nhận
+## Bản quyền & nguồn tham khảo
 
 - Phân phối theo giấy phép **GNU GPL-3.0-or-later** ([LICENSE](LICENSE)).
-- Dựa trên hệ sinh thái in ấn mã nguồn mở Linux: **OpenPrinting CUPS**, **Avahi**, **captdriver**, **foo2zjs**, **brlaser**, **SpliX**, **Gutenprint**, **HPLIP/HPIJS**, **epson-inkjet-printer-escpr**, **ptouch-driver**, **dymo-cups-drivers**.
-- Dự án cộng đồng độc lập, không liên kết hay được chứng nhận bởi Canon, HP, Brother, Epson, Samsung hoặc Apple.
+- Dựa trên hệ sinh thái in & quét mã nguồn mở Linux: **OpenPrinting CUPS**, **Avahi**, **SANE (`sane-backends` / `sane-airscan`)**, **[mounaiban/captdriver](https://github.com/mounaiban/captdriver)**, **[ondrej-zary/carps-cups](https://github.com/ondrej-zary/carps-cups)**, **[OpenPrinting/foo2zjs](https://github.com/OpenPrinting/foo2zjs)** (GPL-2.0-or-later), **[Owl-Maintain/brlaser](https://github.com/Owl-Maintain/brlaser)**, **OpenPrinting SpliX**, **Gutenprint**, **HPLIP/HPIJS**, **epson-inkjet-printer-escpr**, **ptouch-driver**, **dymo-cups-drivers**.
+- Phiên bản vi điều khiển chị em ([ESP32s3_N16R8-AirPrint](https://github.com/marion001/ESP32s3_N16R8-AirPrint)):
+  - Firmware tổng hợp phân phối theo giấy phép **GNU GPL-3.0-or-later** ([LICENSE](https://github.com/marion001/ESP32s3_N16R8-AirPrint/blob/main/LICENSE)).
+  - Giữ nguyên thông báo bản quyền MIT của dự án nền tảng **[ngxson/esp32-usb-to-airprint](https://github.com/ngxson/esp32-usb-to-airprint)** ([LICENSE.upstream-MIT](https://github.com/marion001/ESP32s3_N16R8-AirPrint/blob/main/LICENSE.upstream-MIT)).
+  - Phần CAPT/Hi-SCoA kế thừa từ **[ValdikSS/captdriver](https://github.com/ValdikSS/captdriver/tree/val)** (xem `components/capt/UPSTREAM.md`); phần JBIG/XQX/ZjStream tham chiếu `components/xqx/UPSTREAM.md` và **OpenPrinting/foo2zjs** (GPL-2.0-or-later).
+- Dự án độc lập, không liên kết hay được chứng nhận bởi Canon, HP, Brother, Epson, Samsung hoặc Apple.

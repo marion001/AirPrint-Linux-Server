@@ -62,7 +62,7 @@ Includes **CUPS + Avahi AirPrint/mDNS**, **USB Plug-and-Play auto-setup (`udev`)
 
 ## Complete List of Supported Printers
 
-Because AirPrint Linux runs the full native CUPS filter pipeline on Linux, it supports **thousands of USB and network printers** out of the box through these open-source driver packages:
+Because AirPrint Linux runs the full native CUPS filter pipeline on Linux, a standard installation registers **5,413+ CUPS PPD printer profiles** (`lpinfo -m | wc -l`) out of the box (3,590 Gutenprint, 1,049 HPIJS/brlaser/SpliX/c2esp, 586 Epson ESC/P-R, 98 foo2zjs, 36 Brother P-Touch/QL, 25 DYMO, 14 Canon CARPS, 2 Canon CAPT + IPP Everywhere + Raw Queue + Canon UFR II helper):
 
 | Driver Stack | Package / Source | Protocol | Supported Brands & Representative Models |
 |---|---|---|---|
@@ -360,8 +360,12 @@ AirPrint-Linux-Server/
 
 ---
 
-## License & Credits
+## License & Upstream References
 
-- Released under **GNU GPL-3.0-or-later** ([LICENSE](LICENSE)).
-- Powered by open-source Linux printing projects: **OpenPrinting CUPS**, **Avahi**, **captdriver**, **foo2zjs**, **brlaser**, **SpliX**, **Gutenprint**, **HPLIP/HPIJS**, **epson-inkjet-printer-escpr**, **ptouch-driver**, and **dymo-cups-drivers**.
-- Independent community project — not affiliated with or endorsed by Canon, HP, Brother, Epson, Samsung, or Apple.
+- Distributed under **GNU GPL-3.0-or-later** ([LICENSE](LICENSE)).
+- Built on open-source Linux printing & scanning projects: **OpenPrinting CUPS**, **Avahi**, **SANE (`sane-backends` / `sane-airscan`)**, **[mounaiban/captdriver](https://github.com/mounaiban/captdriver)**, **[ondrej-zary/carps-cups](https://github.com/ondrej-zary/carps-cups)**, **[OpenPrinting/foo2zjs](https://github.com/OpenPrinting/foo2zjs)** (GPL-2.0-or-later), **[Owl-Maintain/brlaser](https://github.com/Owl-Maintain/brlaser)**, **OpenPrinting SpliX**, **Gutenprint**, **HPLIP/HPIJS**, **epson-inkjet-printer-escpr**, **ptouch-driver**, and **dymo-cups-drivers**.
+- Companion microcontroller edition ([ESP32s3_N16R8-AirPrint](https://github.com/marion001/ESP32s3_N16R8-AirPrint)):
+  - Distributed under **GNU GPL-3.0-or-later** ([LICENSE](https://github.com/marion001/ESP32s3_N16R8-AirPrint/blob/main/LICENSE)).
+  - Preserves the MIT license notice of upstream **[ngxson/esp32-usb-to-airprint](https://github.com/ngxson/esp32-usb-to-airprint)** ([LICENSE.upstream-MIT](https://github.com/marion001/ESP32s3_N16R8-AirPrint/blob/main/LICENSE.upstream-MIT)).
+  - CAPT / Hi-SCoA derives from **[ValdikSS/captdriver](https://github.com/ValdikSS/captdriver/tree/val)** (`components/capt/UPSTREAM.md`); JBIG / XQX / ZjStream references `components/xqx/UPSTREAM.md` and **OpenPrinting/foo2zjs** (GPL-2.0-or-later).
+- Independent open-source project — not affiliated with, endorsed by, or certified by Canon, HP, Brother, Epson, Samsung, or Apple.

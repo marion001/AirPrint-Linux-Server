@@ -29,6 +29,7 @@
         <button class="tab" data-tab="add" data-i18n="tabAdd">Add Printer</button>
         <button class="tab" data-tab="card" data-i18n="tabCard">ID Card</button>
         <button class="tab" data-tab="system" data-i18n="tabSystem">System &amp; OTG</button>
+        <button class="tab" data-tab="logs" data-i18n="tabLogs">Logs</button>
       </nav>
 
       <div class="top-status">
@@ -390,7 +391,7 @@
         </div>
         <div class="row">
           <button class="btn" id="btnRestartCups" data-i18n="btnRestartCups">Restart CUPS &amp; AirPrint</button>
-          <button class="btn" id="btnLoadLogs" data-i18n="btnLoadLogs">Load Logs</button>
+          <button class="btn" id="btnGoLogs" data-i18n="tabLogs">Logs</button>
         </div>
       </div>
 
@@ -442,10 +443,42 @@
         <div class="card-head"><h2 data-i18n="usbListTitle">Connected USB Devices (`lsusb`)</h2></div>
         <pre id="usbList" class="code-box">Loading…</pre>
       </div>
+    </section>
+
+    <!-- TAB 6: LOGS & DIAGNOSTICS -->
+    <section class="panel" id="tab-logs">
+      <div class="deck-head">
+        <div>
+          <span class="kicker mono">DIAGNOSTICS · CUPS ERROR_LOG + SYSTEMD + KERNEL USB</span>
+          <h1 data-i18n="logsHeading">Logs &amp; Print Diagnostics</h1>
+          <p class="muted" data-i18n="logsSub">Inspect live CUPS filter/CAPT/USB errors, service journals, and kernel USB events. Reset stuck USB printer buffers in one click.</p>
+        </div>
+        <div class="row">
+          <button class="btn" id="btnToggleCupsDbg">CUPS Debug</button>
+          <button class="btn danger" id="btnResetUsb" data-i18n="btnResetUsb">Reset USB Printers</button>
+          <a class="btn primary" href="/api/logs/download" download="airprint-diagnostics.txt" data-i18n="btnDlLogs">Download .txt</a>
+        </div>
+      </div>
 
       <div class="card">
-        <div class="card-head"><h2 data-i18n="logsTitle">Recent Service Logs</h2></div>
-        <pre id="logsBox" class="code-box" data-i18n="logsPlaceholder">Click "Load Logs" to inspect CUPS, Avahi, and AirPrint Linux Server logs.</pre>
+        <div class="card-head">
+          <div class="row" id="logSourceTabs">
+            <button type="button" class="btn primary" data-log-src="cups" data-i18n="logSrcCups">CUPS Error Log</button>
+            <button type="button" class="btn" data-log-src="services" data-i18n="logSrcSvc">Systemd Services</button>
+            <button type="button" class="btn" data-log-src="usb" data-i18n="logSrcUsb">Kernel USB (dmesg)</button>
+            <button type="button" class="btn" data-log-src="all" data-i18n="logSrcAll">Full Diagnostics</button>
+          </div>
+          <div class="row">
+            <select id="logLines" style="width:auto;min-height:36px">
+              <option value="100">100 lines</option>
+              <option value="200" selected>200 lines</option>
+              <option value="400">400 lines</option>
+            </select>
+            <label class="chk"><input type="checkbox" id="logAutoRefresh" /> <span data-i18n="logAuto">Auto (3s)</span></label>
+            <button type="button" class="btn" id="btnLoadLogs" data-i18n="btnRefresh">Refresh</button>
+          </div>
+        </div>
+        <pre id="logsBox" class="code-box" style="max-height:580px" data-i18n="logsPlaceholder">Loading logs…</pre>
       </div>
     </section>
 

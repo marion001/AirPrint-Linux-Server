@@ -10,6 +10,19 @@ const I18N = {
     tabAdd: 'Add Printer',
     tabCard: 'ID Card',
     tabSystem: 'System & OTG',
+    tabLogs: 'Logs',
+    logsHeading: 'Logs & Print Diagnostics',
+    logsSub: 'Inspect live CUPS filter/CAPT/USB errors, service journals, and kernel USB events. Reset stuck USB printer buffers in one click.',
+    btnResetUsb: 'Reset USB Printers',
+    btnDlLogs: 'Download .txt',
+    logSrcCups: 'CUPS Error Log',
+    logSrcSvc: 'Systemd Services',
+    logSrcUsb: 'Kernel USB (dmesg)',
+    logSrcAll: 'Full Diagnostics',
+    logAuto: 'Auto (3s)',
+    cupsDbgOn: 'CUPS Debug: ON (Click to Off)',
+    cupsDbgOff: 'CUPS Debug: OFF (Click to On)',
+    usbResetDone: 'USB printers reset & stuck jobs cleared',
     installedPrinters: 'Installed Printers',
     btnAutoPnp: 'Auto-Detect USB',
     btnRefresh: 'Refresh',
@@ -224,6 +237,19 @@ const I18N = {
     tabAdd: 'Thêm máy in',
     tabCard: 'Ghép CCCD',
     tabSystem: 'Hệ thống & OTG',
+    tabLogs: 'Nhật ký (Logs)',
+    logsHeading: 'Nhật ký & Chẩn đoán lỗi in',
+    logsSub: 'Xem trực tiếp lỗi bộ lọc CUPS / CAPT / USB, nhật ký dịch vụ hệ thống và sự kiện USB nhân Linux. Xả treo cổng USB máy in chỉ với 1 chạm.',
+    btnResetUsb: 'Reset USB máy in',
+    btnDlLogs: 'Tải tệp .txt',
+    logSrcCups: 'Lỗi in CUPS (error_log)',
+    logSrcSvc: 'Dịch vụ hệ thống',
+    logSrcUsb: 'USB nhân Linux (dmesg)',
+    logSrcAll: 'Báo cáo tổng hợp',
+    logAuto: 'Tự làm mới (3s)',
+    cupsDbgOn: 'Debug CUPS: ĐANG BẬT',
+    cupsDbgOff: 'Debug CUPS: ĐANG TẮT',
+    usbResetDone: 'Đã reset cổng USB máy in & xóa lệnh kẹt',
     installedPrinters: 'Danh sách máy in đã cài',
     btnAutoPnp: 'Tự nhận USB ngay',
     btnRefresh: 'Làm mới',
@@ -435,6 +461,7 @@ const I18N = {
 let lang = localStorage.getItem('airprint_lang') === 'vi' ? 'vi' : 'en';
 let state = { system: null, printers: [], jobs: [] };
 let updState = null;
+let logSource = 'cups';
 let scanners = [];
 let savedScans = [];
 let latestScan = null;
@@ -523,6 +550,7 @@ function switchTab(name) {
   if (name === 'add') void scanDevices();
   if (name === 'scan') { void refreshScanners(false); void refreshScans(); }
   if (name === 'system') void loadUpdateStatus(false);
+  if (name === 'logs') void loadLogs();
 }
 
 async function api(path, opts = {}) {
@@ -648,6 +676,9 @@ function renderState() {
   }
 
   $('usbList').textContent = sys.usb_devices.length ? sys.usb_devices.join('\n') : t('noUsb');
+  if ($('btnToggleCupsDbg')) {
+    $('btnToggleCupsDbg').textContent = sys.cups_debug ? t('cupsDbgOn') : t('cupsDbgOff');
+  }
   renderUpdate();
 }
 
@@ -1234,13 +1265,47 @@ $('btnToggleGadgetRaw').onclick = async () => {
     void refresh();
   } catch (err) { toast(err.message, 'err'); }
 };
-$('btnLoadLogs').onclick = async () => {
+async function loadLogs() {
   try {
-    const { logs } = await api('/api/logs?n=120');
+    const n = Number($('logLines')?.value) || 200;
+    const { logs } = await api(`/api/logs?source=${encodeURIComponent(logSource)}&n=${n}`);
     $('logsBox').textContent = logs;
+    $('logsBox').scrollTop = $('logsBox').scrollHeight;
+  } catch (err) { toast(err.message, 'err'); }
+}
+
+$('btnGoLogs').onclick = () => switchTab('logs');
+$('btnLoadLogs').onclick = () => void loadLogs();
+$('logLines').onchange = () => void loadLogs();
+$('logSourceTabs').onclick = (e) => {
+  const b = e.target.closest('[data-log-src]');
+  if (!b) return;
+  logSource = b.dataset.logSrc;
+  $('logSourceTabs').querySelectorAll('[data-log-src]').forEach((el) => el.classList.toggle('primary', el === b));
+  void loadLogs();
+};
+$('btnToggleCupsDbg').onclick = async () => {
+  const act = state.system?.cups_debug ? 'cups_debug_off' : 'cups_debug_on';
+  try {
+    await api('/api/system/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: act }) });
+    await refresh();
+    void loadLogs();
+  } catch (err) { toast(err.message, 'err'); }
+};
+$('btnResetUsb').onclick = async () => {
+  try {
+    const r = await api('/api/system/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'reset_usb_printers' }) });
+    toast(t('usbResetDone') + (r.reset?.length ? `: ${r.reset.join(', ')}` : ''), 'ok');
+    void refresh();
+    void loadLogs();
   } catch (err) { toast(err.message, 'err'); }
 };
 
 applyLang();
 void refresh();
 setInterval(() => { if (!document.hidden) void refresh(); }, 5000);
+setInterval(() => {
+  if (!document.hidden && $('logAutoRefresh')?.checked && $('tab-logs')?.classList.contains('on')) {
+    void loadLogs();
+  }
+}, 3000);

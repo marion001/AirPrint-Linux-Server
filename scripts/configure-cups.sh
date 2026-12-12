@@ -29,18 +29,19 @@ cat >/etc/cups/airprint.convs <<'EOF'
 image/urf application/vnd.cups-pdf 100 -
 EOF
 
-# Add Canon CAPT USB quirks (prevent CUPS usb backend from resetting bidirectional CAPT)
+# Add Canon CAPT USB quirks: keep bidirectional back-channel active for rastertocapt!
+# NEVER set `unidir` here — captdriver requires USB Bulk IN replies (e.g. A1 A1 04 00).
 mkdir -p /usr/share/cups/usb
 cat >/usr/share/cups/usb/99-airprint-capt.quirks <<'EOF'
 # Canon CAPT laser printers (LBP2900/3000/3010/3100/3300/6000/6020)
-0x04a9 0x2676 unidir no-reattach
-0x04a9 0x266a unidir no-reattach
-0x04a9 0x267e unidir no-reattach
-0x04a9 0x26da unidir no-reattach
-0x04a9 0x26db unidir no-reattach
-0x04a9 0x26b9 unidir no-reattach
-0x04a9 0x271a unidir no-reattach
-0x04a9 0x2771 unidir no-reattach
+0x04a9 0x2676 no-reattach
+0x04a9 0x266a no-reattach
+0x04a9 0x267e no-reattach
+0x04a9 0x26da no-reattach
+0x04a9 0x26db no-reattach
+0x04a9 0x26b9 no-reattach
+0x04a9 0x271a no-reattach
+0x04a9 0x2771 no-reattach
 EOF
 
 # Advertise AirScan / eSCL scanner service over Avahi mDNS (_uscan._tcp)

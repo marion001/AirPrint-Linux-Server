@@ -251,6 +251,7 @@ def get_system_info() -> dict:
         "usb_devices": usb_devices,
         "auto_add": read_env_flag("AIRPRINT_AUTO_ADD", "1") not in ("0", "false", "no", "off"),
         "auto_update": read_env_flag("AIRPRINT_AUTO_UPDATE", "1") not in ("0", "false", "no", "off"),
+        "cups_debug": "LogLevel debug" in read_text("/etc/cups/cupsd.conf"),
         "update_available": bool(_UPDATE_STATE.get("update_available")),
         "latest_version": _UPDATE_STATE.get("latest") or "",
         "sane_installed": shutil.which("scanimage") is not None,
@@ -312,6 +313,17 @@ def list_printers() -> list[dict]:
                     val = kv.split(":", 1)[1].strip()
                     if val and val != "none":
                         cur["reason"] = val
+                elif not cur["reason"] and kv and not any(
+                    kv.startswith(prefix)
+                    for prefix in (
+                        "Form mounted:", "Content types:", "Printer types:",
+                        "Connection:", "Interface:", "On fault:", "After fault:",
+                        "Users allowed:", "Forms allowed:", "Banner required",
+                        "Charset sets:", "Default pitch:", "Default page size:",
+                        "Default port settings:", "(all)", "(none)",
+                    )
+                ):
+                    cur["reason"] = kv
         if cur:
             printers.append(cur)
 
@@ -439,15 +451,96 @@ def search_drivers(query: str) -> list[dict]:
     return out_list
 
 
-def read_logs(lines: int = 120) -> str:
-    rc, out, _ = run_cmd(
-        ["journalctl", "-u", "airprint-webui", "-u", "cups", "-u", "avahi-daemon", "-u", "airprint-usb-gadget",
-         "-n", str(min(300, max(20, lines))), "--no-pager"],
-        timeout=6,
+def read_logs(lines: int = 150, source: str = "cups") -> str:
+    n = min(600, max(20, lines))
+    src = (source or "cups").strip().lower()
+
+    def cups_err() -> str:
+        p = Path("/var/log/cups/error_log")
+        if p.is_file():
+            data = p.read_text("utf-8", errors="replace").splitlines()
+            return "\n".join(data[-n:]) if data else "(CUPS error_log is empty)"
+        rc, out, _ = run_cmd(["journalctl", "-u", "cups", "-n", str(n), "--no-pager"], timeout=6)
+        return out.strip() or "(CUPS error_log not found)"
+
+    def svc_logs() -> str:
+        rc, out, _ = run_cmd(
+            ["journalctl", "-u", "airprint-webui", "-u", "cups", "-u", "avahi-daemon", "-u", "airprint-usb-gadget",
+             "-n", str(n), "--no-pager"],
+            timeout=8,
+        )
+        return out.strip() if rc == 0 and out.strip() else "(No systemd journal entries)"
+
+    def usb_logs() -> str:
+        _, lsusb_out, _ = run_cmd(["lsusb"], timeout=5)
+        _, dmesg_out, _ = run_cmd(["dmesg", "-T"], timeout=6)
+        filtered = [
+            ln for ln in dmesg_out.splitlines()
+            if any(k in ln.lower() for k in ("usb", "usblp", "printer", "gadget", "04a9", "03f0", "04f9", "04b8", "capt"))
+        ][-n:]
+        return "=== lsusb ===\n" + (lsusb_out.strip() or "(none)") + "\n\n=== Kernel USB (dmesg) ===\n" + ("\n".join(filtered) or "(no USB events)")
+
+    if src == "cups":
+        _, lp_p, _ = run_cmd(["lpstat", "-p"], timeout=5)
+        _, lp_o, _ = run_cmd(["lpstat", "-o"], timeout=5)
+        return (
+            "=== CUPS Queues ===\n" + (lp_p.strip() or "(no printers)")
+            + "\n" + (lp_o.strip() or "(no active jobs)")
+            + "\n\n=== /var/log/cups/error_log (latest) ===\n" + cups_err()
+        )
+    if src == "services":
+        return svc_logs()
+    if src == "usb":
+        return usb_logs()
+    # Full diagnostic bundle
+    _, lp_p, _ = run_cmd(["lpstat", "-l", "-p"], timeout=6)
+    _, lp_v, _ = run_cmd(["lpstat", "-v"], timeout=5)
+    return (
+        f"AirPrint-Linux-Server Diagnostics · Version {VERSION} · Host {socket.gethostname()} ({get_primary_ip()})\n"
+        f"Generated: {time.strftime('%Y-%m-%d %H:%M:%S')}\n\n"
+        "=== CUPS Devices & Queues ===\n" + (lp_v.strip() or "(none)") + "\n\n" + (lp_p.strip() or "(none)")
+        + "\n\n=== CUPS error_log ===\n" + cups_err()
+        + "\n\n=== Systemd Services ===\n" + svc_logs()
+        + "\n\n" + usb_logs()
     )
-    if rc == 0 and out.strip():
-        return out
-    return read_text("/var/log/cups/error_log")[-8192:] or "No logs available."
+
+
+def reset_usb_printers() -> tuple[int, list[str]]:
+    """Send USBDEVFS_RESET ioctl to all attached USB printer-class (07) devices."""
+    import fcntl  # Linux-only
+
+    USBDEVFS_RESET = 21780
+    reset_list: list[str] = []
+    for dev in sorted(glob.glob("/sys/bus/usb/devices/*")):
+        vp = Path(dev) / "idVendor"
+        pp = Path(dev) / "idProduct"
+        if not (vp.is_file() and pp.is_file()):
+            continue
+        # Check if any interface has bInterfaceClass == 07 (Printer)
+        is_printer = False
+        for cls_f in glob.glob(f"{dev}/*:*/bInterfaceClass"):
+            if read_text(cls_f).lower() == "07":
+                is_printer = True
+                break
+        if not is_printer:
+            continue
+        bus_s = read_text(f"{dev}/busnum")
+        num_s = read_text(f"{dev}/devnum")
+        if not (bus_s.isdigit() and num_s.isdigit()):
+            continue
+        node = f"/dev/bus/usb/{int(bus_s):03d}/{int(num_s):03d}"
+        vid, pid = read_text(str(vp)), read_text(str(pp))
+        try:
+            fd = os.open(node, os.O_WRONLY)
+            try:
+                fcntl.ioctl(fd, USBDEVFS_RESET, 0)
+                reset_list.append(f"{vid}:{pid} ({node})")
+            finally:
+                os.close(fd)
+        except OSError:
+            pass
+    run_cmd(["cancel", "-a"], timeout=6)
+    return 0, reset_list
 
 
 # ---------------------------------------------------------------------------
@@ -801,8 +894,18 @@ class AirPrintHandler(BaseHTTPRequestHandler):
             self.send_json({"drivers": search_drivers(q)})
             return
         if path == "/api/logs":
-            n = int((qs.get("n") or ["120"])[0])
-            self.send_json({"logs": read_logs(n)})
+            n = int((qs.get("n") or ["150"])[0])
+            src = (qs.get("source") or ["cups"])[0]
+            self.send_json({"logs": read_logs(n, src), "source": src})
+            return
+        if path == "/api/logs/download":
+            txt = read_logs(300, "all").encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Disposition", 'attachment; filename="airprint-diagnostics.txt"')
+            self.send_header("Content-Length", str(len(txt)))
+            self.end_headers()
+            self.wfile.write(txt)
             return
         if path == "/api/update/status":
             if (qs.get("refresh") or ["0"])[0] in ("1", "true"):
@@ -1360,6 +1463,14 @@ class AirPrintHandler(BaseHTTPRequestHandler):
             if ok and get_service_state("airprint-usb-gadget") == "active":
                 run_cmd(["systemctl", "restart", "airprint-usb-gadget"], timeout=15)
             rc, err = (0, "") if ok else (1, "Cannot write /etc/default/airprint-linux")
+        elif action == "cups_debug_on":
+            rc, _, err = run_cmd(["cupsctl", "--debug-logging"], timeout=10)
+        elif action == "cups_debug_off":
+            rc, _, err = run_cmd(["cupsctl", "--no-debug-logging"], timeout=10)
+        elif action == "reset_usb_printers":
+            rc, reset_list = reset_usb_printers()
+            self.send_json({"ok": True, "reset": reset_list})
+            return
         else:
             self.send_json({"error": "Invalid system action"}, 400)
             return
