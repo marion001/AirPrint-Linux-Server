@@ -4,11 +4,12 @@
 
 Turn any **Armbian** board (Amlogic S905W/S905X TV Box, Orange Pi, NanoPi, Banana Pi, Rockchip RK3318/RK3566, Allwinner H3/H6), **Raspberry Pi**, or **Debian / Ubuntu** PC (`arm64`, `armhf`, `amd64`) into a complete **multi-printer AirPrint / IPP Wireless Print Server**.
 
-Includes **CUPS + Avahi AirPrint/mDNS**, a curated stack of **open-source multi-vendor printer drivers** (Canon CAPT, HP `foo2zjs`/`hpijs`, Brother `brlaser`, Samsung/Xerox `SpliX`, Epson `ESC/P-R`, `Gutenprint`, Brother `P-Touch`/`QL`, `DYMO`, `IPP Everywhere`, `Raw Queue`), a lightweight **Obsidian Cyber Glass Web UI** on port `:8088`, and an optional **Linux USB Printer Gadget (`g_printer`) bridge** so you can print via **Wi-Fi AirPrint and direct PC USB simultaneously**.
+Includes **CUPS + Avahi AirPrint/mDNS**, **USB Plug-and-Play auto-setup (`udev`)**, **SANE Document Scanner + Wireless AirScan (`eSCL`) + 1-Click Photocopy**, a curated stack of **open-source multi-vendor printer drivers** (Canon CAPT, HP `foo2zjs`/`hpijs`, Brother `brlaser`, Samsung/Xerox `SpliX`, Epson `ESC/P-R`, `Gutenprint`, Brother `P-Touch`/`QL`, `DYMO`, `IPP Everywhere`, `Raw Queue`), a lightweight **bilingual (EN/VI) Obsidian Cyber Glass Web UI** on port `:8088`, and an optional **Linux USB Printer Gadget (`g_printer`) bridge** so you can print via **Wi-Fi AirPrint and direct PC USB simultaneously**.
 
 - **Author & Maintainer:** [Vũ Tuyển](https://www.facebook.com/TWFyaW9uMDAx)
 - **Version:** `12/12/2026`
 - **License:** GNU GPL-3.0-or-later ([LICENSE](LICENSE))
+- **Ultra-compact ESP32-S3 microcontroller edition (no Linux required):** https://github.com/marion001/ESP32s3_N16R8-AirPrint
 
 ```text
   iOS / macOS / Windows / Android / Browser           Direct PC USB Cable (Optional)
@@ -32,8 +33,12 @@ Includes **CUPS + Avahi AirPrint/mDNS**, a curated stack of **open-source multi-
 
 - **Ultra-lightweight & Cross-Architecture (`Architecture: all`):** Pure **Python 3 standard library** backend (~15 MB RAM, zero Node.js / pip / external Python dependencies; fully compatible with Python 3.10–3.13 including Debian Trixie).
 - **Multi-Printer Hub:** Attach multiple USB printers (directly or via a powered USB hub) to a single board and share all of them over AirPrint & IPP simultaneously.
-- **1-Click USB Auto-Discovery & Smart PPD Matching:** Scans USB & network printers (`lpinfo -v` / `lsusb`), ranks the best open-source driver (`captdriver`, `foo2zjs`, `brlaser`, `splix`, `gutenprint`, `everywhere`, `raw`), and registers an AirPrint-ready queue in one click.
-- **Obsidian Cyber Glass Web UI on Port `:8088`** *(never conflicts with existing `apache2:80`, `nginx:80`, or `:5000` services)*:
+- **USB Plug-and-Play Auto-Setup (`udev`):** Plug in any supported USB printer and `99-airprint-usb-autopnp.rules` + `auto-add-usb-printer.py` automatically detects the device, picks the highest-scoring open-source PPD (`captdriver`, `foo2zjs`, `brlaser`, `splix`, `gutenprint`, `ptouch`, `dymo`, `everywhere`, `raw`), creates a shared CUPS queue, and advertises it on AirPrint with zero clicks (toggleable via `AIRPRINT_AUTO_ADD=1/0`).
+- **Wireless Document Scanner & 1-Click Photocopy (SANE + AirScan eSCL):**
+  - Scan from any USB or network multifunction printer/scanner supported by **SANE** (`sane-utils` + `sane-airscan`) directly in the browser to **JPEG, PNG, or PDF** at `75 / 150 / 300 / 600 DPI` (Color / Grayscale / B&W, Flatbed or ADF).
+  - **1-Click Photocopy:** Scan a page and automatically forward it straight to any configured printer.
+  - **Built-in AirScan (eSCL) server** at `http://<SERVER-IP>:8088/eSCL` advertised via Avahi (`_uscan._tcp`) so **macOS Image Capture, Windows Scan, and Mopria/iOS** can scan wirelessly too.
+- **Bilingual Obsidian Cyber Glass Web UI on Port `:8088`** *(English default + instant `EN | VI` switcher; never conflicts with existing `apache2:80`, `nginx:80`, or `:5000` services)*:
   - Drag-and-drop printing for **PDF, JPG, PNG, WebP, and TXT** files.
   - Full print job control: target printer, copies, media size (`A4`, `A5`, `A6`, `B5`, `Letter`, `Legal`, Envelopes, `100×150 mm` shipping labels, `80 mm` / `58 mm` thermal receipts), **auto or manual duplex (All / Odd / Even / Reverse order)**, **N-up (1 / 2 / 4 / 6 / 9 pages per sheet)**, orientation, and color/grayscale mode.
   - **2-Sided ID Card Composer (ID-1 `85.6 × 54 mm`):** Upload front & back photos, arrange at true physical scale on A4 in the browser, and print with one click.
@@ -144,22 +149,21 @@ docker compose down
 
 | Service | URL | Purpose |
 |---|---|---|
-| **Obsidian Web UI** | `http://<SERVER-IP>:8088` | Add USB printers, drag-and-drop print, ID card composer, job queue, system status & logs |
+| **Obsidian Web UI (`EN \| VI`)** | `http://<SERVER-IP>:8088` | Manage printers, USB Auto-PnP, quick print, **Scan & 1-Click Photocopy**, ID card composer, telemetry & logs |
+| **AirScan (eSCL) Endpoint** | `http://<SERVER-IP>:8088/eSCL` | Wireless scanner discovery via Avahi `_uscan._tcp` for macOS Image Capture, Windows Scan & Mopria |
 | **CUPS Web Admin** | `http://<SERVER-IP>:631` | Advanced CUPS configuration, PPD defaults, raw printer administration |
 
-### 2. Add a Printer in 1 Click
+### 2. Plug-and-Play USB Printers & Manual Setup
 
-1. Plug your USB printer into the Armbian / Linux board and power it on.
-2. Open `http://<SERVER-IP>:8088` → click **Thêm máy in** (*Add Printer*) → **Quét thiết bị** (*Scan Devices*).
-3. Select the detected `usb://...` printer — the server automatically searches installed PPDs and puts the best match (e.g., `CanonLBP-2900-3000.ppd`, `HP-LaserJet_Pro_P1102.ppd`, `brlaser`) at the top.
-4. Enter a clean queue name (e.g., `Canon_LBP2900` or `HP_P1102`) and click **Tạo máy in**. It is immediately shared via **AirPrint** and **IPP**.
+- **Automatic (Plug & Play — default):** Simply plug your USB printer into the Armbian / Linux board and power it on. Within ~3 seconds, `udev` runs `auto-add-usb-printer.py`, selects the best open-source PPD (`CanonLBP-2900-3000.ppd`, `HP-LaserJet_Pro_P1102.ppd`, `brlaser`, `splix`, etc.), and shares it via **AirPrint** and **IPP** automatically.
+- **Manual / Network Printers:** Open `http://<SERVER-IP>:8088` → click **Add Printer** → **Scan Devices** → choose a device, search/pick a custom PPD, set a queue name, and click **Add Printer & Share via AirPrint**.
 
-### 3. Print from Client Devices
+### 3. Print & Scan from Client Devices
 
-- **iPhone / iPad / macOS (AirPrint):** Open any document or photo → **Share → Print** → pick your printer automatically advertised via Avahi mDNS.
-- **Android (Mopria / Default Print Service):** Settings → Connected devices → Printing → Default Print Service detects the printer on the same Wi-Fi LAN.
-- **Windows 10 / 11:** Click **Chép IPP** on the Web UI to copy `http://<SERVER-IP>:631/printers/<QueueName>` → **Settings → Bluetooth & devices → Printers & scanners → Add manually → Select a shared printer by name** → paste the IPP URL (uses built-in *Microsoft IPP Class Driver*).
-- **Any Browser:** Drag & drop PDF/images straight onto `http://<SERVER-IP>:8088` (supports N-up, odd/even/reverse duplex, and 2-sided ID card layout).
+- **iPhone / iPad / macOS (AirPrint & AirScan):** Open any document/photo → **Share → Print** for printing, or open **Image Capture / Printers & Scanners** on macOS to scan wirelessly via AirScan (`_uscan._tcp`).
+- **Android (Mopria / Default Print Service):** Settings → Connected devices → Printing → Default Print Service detects shared printers on the same Wi-Fi LAN.
+- **Windows 10 / 11:** Click **Copy IPP** on the Web UI to copy `http://<SERVER-IP>:631/printers/<QueueName>` → **Settings → Bluetooth & devices → Printers & scanners → Add manually → Select a shared printer by name** → paste the IPP URL (uses built-in *Microsoft IPP Class Driver*).
+- **Any Browser (`EN | VI` toggle in top bar):** Drag & drop PDF/images onto `http://<SERVER-IP>:8088` to print, or open the **Scan & Copy** tab to scan to JPEG/PNG/PDF and run **1-Click Photocopy**.
 
 ### 4. Simultaneous USB + Wi-Fi Printing (Linux USB Printer Gadget)
 
@@ -186,6 +190,7 @@ Configuration file: `/etc/default/airprint-linux`
 AIRPRINT_HOST=0.0.0.0
 AIRPRINT_PORT=8088
 AIRPRINT_MAX_UPLOAD_MB=100
+AIRPRINT_AUTO_ADD=1
 AIRPRINT_GADGET_PRINTER=
 AIRPRINT_GADGET_RAW=0
 ```
@@ -300,10 +305,13 @@ AirPrint-Linux-Server/
 │   ├── usb_gadget_daemon.py         # /dev/g_printer0 -> CUPS lp bridge daemon
 │   └── static/                      # Obsidian Cyber Glass UI (index.html, style.css, app.js)
 ├── scripts/
-│   ├── configure-cups.sh            # Enables LAN CUPS :631, AirPrint sharing & Avahi
+│   ├── configure-cups.sh            # Enables LAN CUPS :631, AirPrint & Avahi eSCL
+│   ├── auto-add-usb-printer.py      # USB Plug-and-Play auto PPD matcher & lpadmin hook
 │   ├── install-captdriver.sh        # Native compiler for Canon CAPT (rastertocapt + PPDs)
 │   ├── usb-gadget-bridge.sh         # Configures Linux g_printer OTG gadget module
 │   └── build-deb.sh                 # Builds Architecture: all .deb package into dist/
+├── udev/
+│   └── 99-airprint-usb-autopnp.rules # udev hotplug trigger for automatic USB printer setup
 ├── systemd/
 │   ├── airprint-webui.service       # Web UI daemon unit
 │   └── airprint-usb-gadget.service  # Optional USB OTG bridge unit

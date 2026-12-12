@@ -9,6 +9,8 @@ fi
 
 systemctl disable --now airprint-webui airprint-usb-gadget 2>/dev/null || true
 rm -f /etc/systemd/system/airprint-webui.service /etc/systemd/system/airprint-usb-gadget.service
+rm -f /etc/udev/rules.d/99-airprint-usb-autopnp.rules /etc/avahi/services/airprint-escl.service
+udevadm control --reload-rules 2>/dev/null || true
 systemctl daemon-reload
 rm -rf /opt/airprint-linux
-echo "Đã gỡ bỏ AirPrint Linux Web UI & USB Gadget (giữ nguyên CUPS và các máy in đã cài)."
+echo "Uninstalled AirPrint Linux Server Web UI, USB Auto-PnP & USB Gadget (CUPS queues preserved)."

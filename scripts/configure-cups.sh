@@ -43,7 +43,39 @@ cat >/usr/share/cups/usb/99-airprint-capt.quirks <<'EOF'
 0x04a9 0x2771 unidir no-reattach
 EOF
 
+# Advertise AirScan / eSCL scanner service over Avahi mDNS (_uscan._tcp)
+PORT="${AIRPRINT_PORT:-8088}"
+if [[ -f /etc/default/airprint-linux ]]; then
+  P_CONF="$(grep -E '^AIRPRINT_PORT=' /etc/default/airprint-linux | tail -n1 | cut -d= -f2 | tr -d ' "\r')"
+  [[ -n "${P_CONF}" ]] && PORT="${P_CONF}"
+fi
+mkdir -p /etc/avahi/services
+cat >/etc/avahi/services/airprint-escl.service <<EOF
+<?xml version="1.0" standalone='no'?>
+<!DOCTYPE service-group SYSTEM "avahi-service.dtd">
+<service-group>
+  <name replace-wildcards="yes">AirPrint Linux Scanner on %h</name>
+  <service>
+    <type>_uscan._tcp</type>
+    <port>${PORT}</port>
+    <txt-record>txtvers=1</txt-record>
+    <txt-record>vers=2.63</txt-record>
+    <txt-record>rs=eSCL</txt-record>
+    <txt-record>ty=AirPrint Linux Scanner</txt-record>
+    <txt-record>pdl=application/pdf,image/jpeg</txt-record>
+    <txt-record>cs=color,grayscale</txt-record>
+    <txt-record>is=platen</txt-record>
+    <txt-record>duplex=F</txt-record>
+  </service>
+</service-group>
+EOF
+
+# Reload udev rules if USB Plug-and-Play rule is installed
+if command -v udevadm >/dev/null 2>&1; then
+  udevadm control --reload-rules 2>/dev/null || true
+fi
+
 # Enable Avahi reflector-free mDNS discovery
 systemctl enable --now avahi-daemon >/dev/null 2>&1 || true
 systemctl restart cups avahi-daemon || true
-echo "CUPS (:631) và Avahi AirPrint đã cấu hình xong."
+echo "CUPS (:631), Avahi AirPrint & AirScan eSCL (:${PORT}) đã cấu hình xong."

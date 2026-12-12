@@ -1,15 +1,15 @@
 <!doctype html>
-<html lang="vi">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>AirPrint Linux · Trạm In Đa Máy</title>
+  <title>AirPrint Linux Server</title>
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
   <header class="topbar">
     <div class="nav-glass">
-      <a class="brand" href="/" id="brandReload" title="Tải lại trang">
+      <a class="brand" href="/" id="brandReload" data-i18n-title="reloadTitle" title="Reload page">
         <div class="mark" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
@@ -19,18 +19,23 @@
         </div>
         <div class="brand-meta">
           <div class="brand-name">AirPrint Linux</div>
-          <div class="brand-sub" id="brandSub">Armbian / CUPS Server</div>
+          <div class="brand-sub" id="brandSub">CUPS + AirPrint + AirScan</div>
         </div>
       </a>
 
-      <nav class="tabs" id="navTabs" aria-label="Điều hướng chính">
-        <button class="tab on" data-tab="print">Máy in</button>
-        <button class="tab" data-tab="add">Thêm máy in USB</button>
-        <button class="tab" data-tab="card">Ghép 2 mặt CCCD</button>
-        <button class="tab" data-tab="system">Hệ thống & OTG</button>
+      <nav class="tabs" id="navTabs" aria-label="Main navigation">
+        <button class="tab on" data-tab="print" data-i18n="tabPrint">Printers</button>
+        <button class="tab" data-tab="scan" data-i18n="tabScan">Scan &amp; Copy</button>
+        <button class="tab" data-tab="add" data-i18n="tabAdd">Add Printer</button>
+        <button class="tab" data-tab="card" data-i18n="tabCard">ID Card</button>
+        <button class="tab" data-tab="system" data-i18n="tabSystem">System &amp; OTG</button>
       </nav>
 
       <div class="top-status">
+        <div class="lang-switch" id="langSwitch" role="group" aria-label="Language">
+          <button type="button" class="lang-btn on" data-lang="en">EN</button>
+          <button type="button" class="lang-btn" data-lang="vi">VI</button>
+        </div>
         <span class="pill" id="cupsPill"><span class="dot"></span>CUPS</span>
         <span class="pill" id="avahiPill"><span class="dot"></span>AirPrint</span>
         <a class="mini-link" id="cupsAdminLink" href="#" target="_blank" rel="noopener">CUPS :631 ↗</a>
@@ -39,53 +44,54 @@
   </header>
 
   <main class="wrap">
-    <!-- TAB 1: MAY IN & IN NHANH -->
+    <!-- TAB 1: PRINTERS & QUICK PRINT -->
     <section class="panel on" id="tab-print">
       <div class="deck-head">
         <div>
-          <span class="kicker mono">CONSOLE · MULTI-PRINTER CUPS + AIRPRINT</span>
-          <h1 id="pageHeading">Trạm in không dây</h1>
-          <p class="muted" id="hostSubtitle">Đang đọc trạng thái máy chủ in…</p>
+          <span class="kicker mono">CONSOLE · CUPS + AIRPRINT + USB PLUG &amp; PLAY</span>
+          <h1 id="pageHeading">Wireless Print Server</h1>
+          <p class="muted" id="hostSubtitle">Loading print server status…</p>
         </div>
         <div class="head-badges" id="quickMetrics"></div>
       </div>
 
       <div class="card">
         <div class="card-head">
-          <h2>Danh sách máy in đã cài (<span id="printerCount">0</span>)</h2>
+          <h2><span data-i18n="installedPrinters">Installed Printers</span> (<span id="printerCount">0</span>)</h2>
           <div class="row">
-            <button class="btn" id="btnRefresh">Làm mới</button>
-            <button class="btn primary" id="btnGoAdd">+ Thêm máy in USB</button>
+            <button class="btn" id="btnAutoPnp" data-i18n="btnAutoPnp">Auto-Detect USB</button>
+            <button class="btn" id="btnRefresh" data-i18n="btnRefresh">Refresh</button>
+            <button class="btn primary" id="btnGoAdd" data-i18n="btnGoAdd">+ Add Printer</button>
           </div>
         </div>
         <div class="printer-grid" id="printerGrid">
-          <div class="empty">Chưa có máy in nào trong CUPS. Cắm máy in USB rồi bấm <b>+ Thêm máy in USB</b>.</div>
+          <div class="empty" data-i18n="noPrinters">No printers configured yet. Plug in a USB printer (auto-detected) or click Add Printer.</div>
         </div>
       </div>
 
       <div class="grid-2">
         <div class="card">
           <div class="card-head">
-            <h2>In nhanh tài liệu (PDF / Ảnh / Văn bản)</h2>
+            <h2 data-i18n="quickPrintTitle">Quick Print (PDF / Image / Text)</h2>
           </div>
           <form id="printForm">
             <div class="dropzone" id="dropzone">
               <input type="file" id="fileInput" accept=".pdf,image/*,.txt,.ps" hidden />
-              <div class="dz-title" id="dzTitle">Kéo thả tệp PDF hoặc ảnh vào đây</div>
-              <div class="dz-sub">Hoặc bấm để chọn tệp (tối đa 100 MB · hỗ trợ PDF, JPG, PNG, WebP, TXT)</div>
+              <div class="dz-title" id="dzTitle" data-i18n="dzTitle">Drag &amp; drop a PDF or image here</div>
+              <div class="dz-sub" data-i18n="dzSub">Or click to browse (max 100 MB · PDF, JPG, PNG, WebP, TXT)</div>
             </div>
 
             <div class="form-grid">
               <label>
-                <span>Máy in đích</span>
+                <span data-i18n="lblTargetPrinter">Target Printer</span>
                 <select id="selPrinter" name="printer"></select>
               </label>
               <label>
-                <span>Số bản in</span>
+                <span data-i18n="lblCopies">Copies</span>
                 <input type="number" name="copies" value="1" min="1" max="99" />
               </label>
               <label>
-                <span>Khổ giấy</span>
+                <span data-i18n="lblMedia">Paper Size</span>
                 <select name="media">
                   <option value="A4">A4 (210 × 297 mm)</option>
                   <option value="A5">A5 (148 × 210 mm)</option>
@@ -94,168 +100,278 @@
                   <option value="Letter">Letter (216 × 279 mm)</option>
                   <option value="Legal">Legal (216 × 356 mm)</option>
                   <option value="Executive">Executive</option>
-                  <option value="EnvDL">Phong bì DL</option>
-                  <option value="EnvC5">Phong bì C5</option>
-                  <option value="Env10">Phong bì #10</option>
-                  <option value="Custom.100x150mm">Tem vận đơn 100 × 150 mm</option>
-                  <option value="Custom.100x100mm">Tem 100 × 100 mm</option>
-                  <option value="Custom.80x200mm">Hóa đơn K80 (80 mm)</option>
-                  <option value="Custom.58x200mm">Hóa đơn K58 (58 mm)</option>
+                  <option value="EnvDL" data-i18n="optEnvDL">Envelope DL</option>
+                  <option value="EnvC5" data-i18n="optEnvC5">Envelope C5</option>
+                  <option value="Env10" data-i18n="optEnv10">Envelope #10</option>
+                  <option value="Custom.100x150mm" data-i18n="optLabel100x150">Shipping Label 100 × 150 mm</option>
+                  <option value="Custom.100x100mm" data-i18n="optLabel100x100">Label 100 × 100 mm</option>
+                  <option value="Custom.80x200mm" data-i18n="optReceipt80">Receipt K80 (80 mm)</option>
+                  <option value="Custom.58x200mm" data-i18n="optReceipt58">Receipt K58 (58 mm)</option>
                 </select>
               </label>
               <label>
-                <span>Chế độ 2 mặt</span>
+                <span data-i18n="lblDuplex">Duplex Mode</span>
                 <select name="sides">
-                  <option value="one-sided">In 1 mặt</option>
-                  <option value="two-sided-long-edge">In 2 mặt (lật cạnh dài)</option>
-                  <option value="two-sided-short-edge">In 2 mặt (lật cạnh ngắn)</option>
+                  <option value="one-sided" data-i18n="optOneSided">One-sided (Simplex)</option>
+                  <option value="two-sided-long-edge" data-i18n="optTwoLong">Two-sided (Long edge)</option>
+                  <option value="two-sided-short-edge" data-i18n="optTwoShort">Two-sided (Short edge)</option>
                 </select>
               </label>
               <label>
-                <span>Ghép trang / tờ (N-up)</span>
+                <span data-i18n="lblNup">Pages per Sheet (N-up)</span>
                 <select name="nup">
-                  <option value="1">1 trang / tờ</option>
-                  <option value="2">2 trang / tờ</option>
-                  <option value="4">4 trang / tờ</option>
-                  <option value="6">6 trang / tờ</option>
-                  <option value="9">9 trang / tờ</option>
+                  <option value="1" data-i18n="optNup1">1 page / sheet</option>
+                  <option value="2" data-i18n="optNup2">2 pages / sheet</option>
+                  <option value="4" data-i18n="optNup4">4 pages / sheet</option>
+                  <option value="6" data-i18n="optNup6">6 pages / sheet</option>
+                  <option value="9" data-i18n="optNup9">9 pages / sheet</option>
                 </select>
               </label>
               <label>
-                <span>Tập trang (in 2 mặt thủ công)</span>
+                <span data-i18n="lblPageSet">Page Subset (Manual Duplex)</span>
                 <select name="page_set">
-                  <option value="all">Tất cả các trang</option>
-                  <option value="odd">Chỉ trang lẻ (1, 3, 5…)</option>
-                  <option value="even">Chỉ trang chẵn (2, 4, 6…)</option>
+                  <option value="all" data-i18n="optPageAll">All pages</option>
+                  <option value="odd" data-i18n="optPageOdd">Odd pages only (1, 3, 5…)</option>
+                  <option value="even" data-i18n="optPageEven">Even pages only (2, 4, 6…)</option>
                 </select>
               </label>
               <label>
-                <span>Khoảng trang (tùy chọn)</span>
-                <input type="text" name="page_ranges" placeholder="VD: 1-3, 5, 8-10" />
+                <span data-i18n="lblPageRanges">Page Range (Optional)</span>
+                <input type="text" name="page_ranges" data-i18n-placeholder="phPageRanges" placeholder="e.g. 1-3, 5, 8-10" />
               </label>
               <label>
-                <span>Hướng giấy</span>
+                <span data-i18n="lblOrient">Orientation</span>
                 <select name="orientation">
-                  <option value="auto">Tự động</option>
-                  <option value="3">Dọc (Portrait)</option>
-                  <option value="4">Ngang (Landscape)</option>
+                  <option value="auto" data-i18n="optAuto">Auto</option>
+                  <option value="3" data-i18n="optPortrait">Portrait</option>
+                  <option value="4" data-i18n="optLandscape">Landscape</option>
                 </select>
               </label>
               <label>
-                <span>Chế độ màu</span>
+                <span data-i18n="lblColor">Color Mode</span>
                 <select name="color">
-                  <option value="mono">Đen trắng (Tiết kiệm / Laser)</option>
-                  <option value="color">Màu (Máy phun / Laser màu)</option>
+                  <option value="mono" data-i18n="optMono">Monochrome (Laser / Saver)</option>
+                  <option value="color" data-i18n="optColor">Color (Inkjet / Color Laser)</option>
                 </select>
               </label>
             </div>
 
             <div class="checks">
-              <label class="chk"><input type="checkbox" name="fit" checked /> Tự co vừa trang (Fit to page)</label>
-              <label class="chk"><input type="checkbox" name="reverse" /> Đảo ngược thứ tự trang</label>
+              <label class="chk"><input type="checkbox" name="fit" checked /> <span data-i18n="chkFit">Fit to page</span></label>
+              <label class="chk"><input type="checkbox" name="reverse" /> <span data-i18n="chkReverse">Reverse page order</span></label>
             </div>
 
             <div class="row end">
-              <button type="submit" class="btn primary big" id="btnPrintSubmit">Gửi lệnh in ngay</button>
+              <button type="submit" class="btn primary big" id="btnPrintSubmit" data-i18n="btnPrintSubmit">Send Print Job</button>
             </div>
           </form>
         </div>
 
         <div class="card">
           <div class="card-head">
-            <h2>Hàng đợi & Lịch sử lệnh in</h2>
+            <h2 data-i18n="jobsTitle">Print Queue &amp; History</h2>
           </div>
           <div id="jobsList" class="jobs-list">
-            <div class="empty">Chưa có lệnh in nào.</div>
+            <div class="empty" data-i18n="noJobs">No print jobs yet.</div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- TAB 2: THEM MAY IN USB -->
-    <section class="panel" id="tab-add">
+    <!-- TAB 2: SCANNER & 1-CLICK PHOTOCOPY -->
+    <section class="panel" id="tab-scan">
       <div class="deck-head">
         <div>
-          <span class="kicker mono">AUTO-DISCOVERY · CUPS + AVAHI AIRPRINT</span>
-          <h1>Thêm máy in USB / Mạng mới</h1>
-          <p class="muted">Cắm cáp USB máy in vào bất kỳ cổng USB nào trên Armbian rồi bấm Quét thiết bị.</p>
+          <span class="kicker mono">SANE + AIRSCAN (eSCL) · WIRELESS SCANNER</span>
+          <h1 data-i18n="scanHeading">Document Scanner &amp; Photocopy</h1>
+          <p class="muted" data-i18n="scanSub">Scan from any USB/network SANE scanner to JPEG, PNG, or PDF — or photocopy directly to a printer. Also advertised over Wi-Fi AirScan (eSCL).</p>
         </div>
-        <button class="btn primary" id="btnScanDevices">Quét thiết bị USB</button>
+        <div class="row">
+          <span class="pill" id="sanePill"><span class="dot"></span>SANE</span>
+          <button class="btn" id="btnRefreshScanners" data-i18n="btnRefreshScanners">Scan for Scanners</button>
+        </div>
       </div>
 
       <div class="grid-2">
-        <div class="card">
-          <div class="card-head"><h2>1. Chọn máy in phát hiện được</h2></div>
-          <div id="discoveredList" class="discovered-list">
-            <div class="empty">Bấm <b>Quét thiết bị USB</b> để tìm máy in đang cắm.</div>
+        <div class="card stack">
+          <div class="card-head"><h2 data-i18n="scanSettingsTitle">Scan &amp; Copy Settings</h2></div>
+          <label>
+            <span data-i18n="lblScanner">Scanner Device</span>
+            <select id="selScanner"></select>
+          </label>
+          <div class="form-grid">
+            <label>
+              <span data-i18n="lblDpi">Resolution (DPI)</span>
+              <select id="scanDpi">
+                <option value="75">75 DPI (Fast draft)</option>
+                <option value="150" selected>150 DPI (Standard)</option>
+                <option value="300">300 DPI (Sharp text)</option>
+                <option value="600">600 DPI (High detail)</option>
+              </select>
+            </label>
+            <label>
+              <span data-i18n="lblScanMode">Color Mode</span>
+              <select id="scanMode">
+                <option value="Color" data-i18n="optScanColor">Color</option>
+                <option value="Gray" data-i18n="optScanGray">Grayscale</option>
+                <option value="Lineart" data-i18n="optScanBW">Black &amp; White</option>
+              </select>
+            </label>
+            <label>
+              <span data-i18n="lblScanPaper">Scan Area</span>
+              <select id="scanPaper">
+                <option value="A4">A4 (210 × 297 mm)</option>
+                <option value="Letter">Letter (216 × 279 mm)</option>
+                <option value="A5">A5 (148 × 210 mm)</option>
+                <option value="Max" data-i18n="optScanMax">Full Platen (Max)</option>
+              </select>
+            </label>
+            <label>
+              <span data-i18n="lblScanSource">Source</span>
+              <select id="scanSource">
+                <option value="Flatbed" data-i18n="optFlatbed">Flatbed Glass</option>
+                <option value="ADF" data-i18n="optADF">ADF Feeder</option>
+              </select>
+            </label>
+            <label>
+              <span data-i18n="lblScanFmt">Output Format</span>
+              <select id="scanFormat">
+                <option value="jpeg">JPEG (.jpg)</option>
+                <option value="png">PNG (.png)</option>
+                <option value="pdf">PDF (.pdf)</option>
+              </select>
+            </label>
+            <label>
+              <span data-i18n="lblCopyPrinter">Photocopy Printer</span>
+              <select id="scanCopyPrinter"></select>
+            </label>
+          </div>
+          <label>
+            <span data-i18n="lblCopyCount">Photocopy Copies</span>
+            <input type="number" id="scanCopies" value="1" min="1" max="20" />
+          </label>
+          <div class="row">
+            <button type="button" class="btn primary big grow" id="btnStartScan" data-i18n="btnStartScan">Scan Document</button>
+            <button type="button" class="btn big" id="btnPhotocopy" data-i18n="btnPhotocopy">1-Click Photocopy</button>
+          </div>
+          <div class="ipp-box">
+            <code id="esclUrlCode">—</code>
+            <button type="button" class="btn" id="btnCopyEscl" data-i18n="btnCopyEscl">Copy eSCL</button>
           </div>
         </div>
 
         <div class="card">
-          <div class="card-head"><h2>2. Cấu hình & Chọn Driver</h2></div>
+          <div class="card-head">
+            <h2 data-i18n="scanPreviewTitle">Latest Scan Preview</h2>
+            <div class="row" id="scanPreviewActions" style="display:none">
+              <a class="btn" id="btnScanDl" href="#" download data-i18n="btnDownload">Download</a>
+              <button type="button" class="btn primary" id="btnScanPrintLatest" data-i18n="btnPrintThis">Print</button>
+            </div>
+          </div>
+          <div class="scan-preview-box" id="scanPreviewBox">
+            <div class="empty" data-i18n="noScanPreview">Place a page on the scanner and click Scan Document.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2><span data-i18n="savedScansTitle">Recent Scanned Documents</span> (<span id="scansCount">0</span>)</h2>
+          <button class="btn" id="btnRefreshScans" data-i18n="btnRefresh">Refresh</button>
+        </div>
+        <div id="scansGallery" class="scan-gallery">
+          <div class="empty" data-i18n="noSavedScans">No scanned files saved yet.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: ADD PRINTER -->
+    <section class="panel" id="tab-add">
+      <div class="deck-head">
+        <div>
+          <span class="kicker mono">AUTO-DISCOVERY · CUPS + AVAHI AIRPRINT</span>
+          <h1 data-i18n="addHeading">Add USB / Network Printer</h1>
+          <p class="muted" data-i18n="addSub">USB printers are auto-added automatically via Plug &amp; Play. Use this page to add network printers or manually pick a specific PPD driver.</p>
+        </div>
+        <div class="row">
+          <button class="btn" id="btnAutoPnp2" data-i18n="btnAutoPnp">Auto-Detect USB</button>
+          <button class="btn primary" id="btnScanDevices" data-i18n="btnScanDevices">Scan Devices</button>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><h2 data-i18n="step1Devices">1. Discovered Devices</h2></div>
+          <div id="discoveredList" class="discovered-list">
+            <div class="empty" data-i18n="clickScanDevices">Click Scan Devices to search connected USB and LAN printers.</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2 data-i18n="step2Config">2. Queue &amp; Driver Setup</h2></div>
           <form id="addPrinterForm" class="stack">
             <label>
-              <span>Tên máy in (hiển thị trên AirPrint / LAN, không dấu)</span>
-              <input id="addName" required pattern="[A-Za-z0-9][A-Za-z0-9._\-]{0,63}" placeholder="VD: Canon_LBP2900" />
+              <span data-i18n="lblQueueName">Printer Name (AirPrint / LAN, ASCII only)</span>
+              <input id="addName" required pattern="[A-Za-z0-9][A-Za-z0-9._\-]{0,63}" placeholder="e.g. Canon_LBP2900" />
             </label>
             <label>
-              <span>Địa chỉ thiết bị (Device URI)</span>
+              <span data-i18n="lblUri">Device URI</span>
               <input id="addUri" required placeholder="usb://Canon/LBP2900?serial=..." />
             </label>
             <label>
-              <span>Tìm kiếm Driver (PPD)</span>
+              <span data-i18n="lblDriverSearch">Search Driver (PPD)</span>
               <div class="row">
-                <input id="driverQuery" placeholder="VD: LBP2900, brlaser, P1006, Gutenprint, raw…" />
-                <button type="button" class="btn" id="btnSearchDriver">Tìm</button>
+                <input id="driverQuery" data-i18n-placeholder="phDriverSearch" placeholder="e.g. LBP2900, P1102, brlaser, Gutenprint, raw…" />
+                <button type="button" class="btn" id="btnSearchDriver" data-i18n="btnSearch">Search</button>
               </div>
             </label>
             <label>
-              <span>Chọn Driver áp dụng</span>
+              <span data-i18n="lblSelectDriver">Select Driver</span>
               <select id="addModel" required></select>
             </label>
             <label>
-              <span>Mô tả hiển thị</span>
-              <input id="addDesc" placeholder="VD: Canon LBP2900 Phòng Kế Toán" />
+              <span data-i18n="lblDesc">Display Description</span>
+              <input id="addDesc" placeholder="e.g. Canon LBP2900 Office" />
             </label>
             <label>
-              <span>Vị trí (tùy chọn)</span>
-              <input id="addLoc" value="Armbian Print Server" />
+              <span data-i18n="lblLoc">Location (Optional)</span>
+              <input id="addLoc" value="AirPrint Linux Server" />
             </label>
-            <label class="chk"><input type="checkbox" id="addDefault" checked /> Đặt làm máy in mặc định</label>
-            <button type="submit" class="btn primary big">Thêm máy in & Chia sẻ AirPrint</button>
+            <label class="chk"><input type="checkbox" id="addDefault" checked /> <span data-i18n="chkDefault">Set as default printer</span></label>
+            <button type="submit" class="btn primary big" data-i18n="btnCreatePrinter">Add Printer &amp; Share via AirPrint</button>
           </form>
         </div>
       </div>
     </section>
 
-    <!-- TAB 3: GHEP 2 MAT THE CCCD / CMND -->
+    <!-- TAB 4: 2-SIDED ID CARD COMPOSER -->
     <section class="panel" id="tab-card">
       <div class="deck-head">
         <div>
-          <span class="kicker mono">ID-1 CARD · 85.6 × 54 MM · 300 DPI</span>
-          <h1>Ghép 2 mặt thẻ CCCD / CMND lên 1 tờ A4</h1>
-          <p class="muted">Xử lý trực tiếp trên trình duyệt — tự căn đúng tỉ lệ chuẩn thẻ 85.6 × 54 mm rồi gửi thẳng tới máy in.</p>
+          <span class="kicker mono">ID-1 CARD · 85.6 × 54 MM · TRUE SCALE A4</span>
+          <h1 data-i18n="cardHeading">2-Sided ID Card Composer (A4)</h1>
+          <p class="muted" data-i18n="cardSub">Processed locally in your browser — places front and back sides at exact 85.6 × 54 mm ID-1 physical scale on A4 and prints in one click.</p>
         </div>
       </div>
 
       <div class="grid-2">
         <div class="card stack">
           <label>
-            <span>Ảnh mặt trước</span>
+            <span data-i18n="lblCardFront">Front Side Image</span>
             <input type="file" id="cardFront" accept="image/*" />
           </label>
           <label>
-            <span>Ảnh mặt sau</span>
+            <span data-i18n="lblCardBack">Back Side Image</span>
             <input type="file" id="cardBack" accept="image/*" />
           </label>
           <label>
-            <span>Máy in đích</span>
+            <span data-i18n="lblTargetPrinter">Target Printer</span>
             <select id="cardPrinter"></select>
           </label>
-          <label class="chk"><input type="checkbox" id="cardBorder" checked /> Kẻ viền mảnh quanh thẻ để dễ cắt</label>
+          <label class="chk"><input type="checkbox" id="cardBorder" checked /> <span data-i18n="chkCardBorder">Draw thin cut-guide border around cards</span></label>
           <div class="row">
-            <button class="btn primary grow" id="btnPrintCard">In trang ghép ngay</button>
-            <button class="btn" id="btnDownloadCard">Tải ảnh A4</button>
+            <button class="btn primary grow" id="btnPrintCard" data-i18n="btnPrintCard">Print ID Sheet Now</button>
+            <button class="btn" id="btnDownloadCard" data-i18n="btnDownloadCard">Download A4 PNG</button>
           </div>
         </div>
         <div class="card center-box">
@@ -264,58 +380,62 @@
       </div>
     </section>
 
-    <!-- TAB 4: HE THONG & USB GADGET OTG -->
+    <!-- TAB 5: SYSTEM, PLUG-AND-PLAY & USB GADGET OTG -->
     <section class="panel" id="tab-system">
       <div class="deck-head">
         <div>
-          <span class="kicker mono">SYSTEM TELEMETRY · ARMBIAN / LINUX</span>
-          <h1>Hệ thống, USB & Cầu nối OTG</h1>
-          <p class="muted">Theo dõi tài nguyên phần cứng, thiết bị USB đang cắm và cầu nối USB Gadget cắm trực tiếp sang PC.</p>
+          <span class="kicker mono">SYSTEM TELEMETRY · LINUX / ARMBIAN</span>
+          <h1 data-i18n="sysHeading">System, Auto-PnP &amp; USB OTG Bridge</h1>
+          <p class="muted" data-i18n="sysSub">Monitor board telemetry, USB Plug-and-Play automation, connected USB devices, and optional USB Gadget OTG bridge.</p>
         </div>
         <div class="row">
-          <button class="btn" id="btnRestartCups">Khởi động lại CUPS & AirPrint</button>
-          <button class="btn" id="btnLoadLogs">Đọc nhật ký</button>
+          <button class="btn" id="btnRestartCups" data-i18n="btnRestartCups">Restart CUPS &amp; AirPrint</button>
+          <button class="btn" id="btnLoadLogs" data-i18n="btnLoadLogs">Load Logs</button>
         </div>
       </div>
 
       <div class="grid-2">
         <div class="card">
-          <div class="card-head"><h2>Thông số phần cứng & Dịch vụ</h2></div>
+          <div class="card-head"><h2 data-i18n="sysHwTitle">Hardware &amp; Services</h2></div>
           <div id="sysDetails" class="kv-list"></div>
+          <div class="row" style="margin-top:14px">
+            <button class="btn primary" id="btnToggleAutoAdd">Toggle USB Auto-PnP</button>
+            <button class="btn" id="btnRunAutoAddSys" data-i18n="btnAutoPnp">Auto-Detect USB</button>
+          </div>
         </div>
 
         <div class="card">
-          <div class="card-head"><h2>Cầu nối USB Printer Gadget (Vừa Wi-Fi vừa USB PC)</h2></div>
-          <p class="muted small">
-            Nếu board có cổng USB OTG hỗ trợ chế độ Device (<code>/sys/class/udc/*</code>), bật cầu nối này sẽ biến cổng OTG thành <b>máy in USB ảo cắm trực tiếp sang PC</b> — lệnh in từ PC và từ AirPrint Wi-Fi đi chung vào hàng đợi CUPS mà không cần USB Switch.
+          <div class="card-head"><h2 data-i18n="gadgetTitle">USB Printer Gadget Bridge (Simultaneous Wi-Fi + PC USB)</h2></div>
+          <p class="muted small" data-i18n="gadgetDesc">
+            On boards with a USB OTG Device Controller (<code>/sys/class/udc/*</code>), enabling this bridge exposes the OTG port as a virtual USB printer to your PC while sharing the same CUPS queue with Wi-Fi AirPrint.
           </p>
           <div id="gadgetInfo" class="kv-list"></div>
           <div class="row" style="margin-top:14px">
-            <button class="btn primary" id="btnGadgetStart">Bật cầu nối USB Gadget</button>
-            <button class="btn danger" id="btnGadgetStop">Tắt cầu nối</button>
+            <button class="btn primary" id="btnGadgetStart" data-i18n="btnGadgetStart">Start USB Gadget</button>
+            <button class="btn danger" id="btnGadgetStop" data-i18n="btnGadgetStop">Stop Bridge</button>
           </div>
         </div>
       </div>
 
       <div class="card">
-        <div class="card-head"><h2>Thiết bị USB đang cắm (`lsusb`)</h2></div>
-        <pre id="usbList" class="code-box">Đang đọc…</pre>
+        <div class="card-head"><h2 data-i18n="usbListTitle">Connected USB Devices (`lsusb`)</h2></div>
+        <pre id="usbList" class="code-box">Loading…</pre>
       </div>
 
       <div class="card">
-        <div class="card-head"><h2>Nhật ký dịch vụ gần nhất</h2></div>
-        <pre id="logsBox" class="code-box">Bấm "Đọc nhật ký" để xem log của CUPS, Avahi và AirPrint Linux.</pre>
+        <div class="card-head"><h2 data-i18n="logsTitle">Recent Service Logs</h2></div>
+        <pre id="logsBox" class="code-box" data-i18n="logsPlaceholder">Click "Load Logs" to inspect CUPS, Avahi, and AirPrint Linux Server logs.</pre>
       </div>
     </section>
 
     <footer class="footer">
       <span>
-        <b>AIRPRINT LINUX</b> · Phiên Bản: <span class="mono" id="footVer">—</span> · code by:
+        <b>AIRPRINT LINUX SERVER</b> · <span data-i18n="lblVersion">Version</span>: <span class="mono" id="footVer">—</span> · code by:
         <a href="https://www.facebook.com/TWFyaW9uMDAx" target="_blank" rel="noopener">Vũ Tuyển</a>
         ·
         <a href="https://github.com/marion001/AirPrint-Linux-Server" target="_blank" rel="noopener">GitHub</a>
       </span>
-      <span class="muted">CUPS + Avahi AirPrint · Chạy đa nền tảng Armbian / Linux</span>
+      <span class="muted" data-i18n="footerTag">CUPS + Avahi AirPrint + SANE/eSCL AirScan · Portable Linux</span>
     </footer>
   </main>
 

@@ -20,6 +20,7 @@ apt-get update -y
 BASE_PKGS=(
   cups cups-bsd cups-filters cups-client
   avahi-daemon avahi-utils libnss-mdns
+  sane-utils libsane1 sane-airscan python3-pil
   usbutils python3 ca-certificates curl
 )
 DRIVER_PKGS=(
@@ -58,22 +59,31 @@ if [[ "${SKIP_CAPT}" != "1" ]]; then
   bash "${SRC_DIR}/scripts/install-captdriver.sh" || echo "Cảnh báo: không thể biên dịch captdriver (vẫn tiếp tục cài Web UI)."
 fi
 
-echo "=== [4/6] Cài đặt AirPrint Linux Web UI vào ${INSTALL_DIR} ==="
-mkdir -p "${INSTALL_DIR}"
+echo "=== [4/6] Cài đặt AirPrint Linux Web UI, Scanner & USB Auto-PnP vào ${INSTALL_DIR} ==="
+mkdir -p "${INSTALL_DIR}" /var/lib/airprint-linux/scans
 cp -rf "${SRC_DIR}/app" "${INSTALL_DIR}/"
 cp -rf "${SRC_DIR}/scripts" "${INSTALL_DIR}/"
 cp -f "${SRC_DIR}/VERSION" "${INSTALL_DIR}/VERSION"
 chmod +x "${INSTALL_DIR}/app/airprint_server.py" "${INSTALL_DIR}/app/usb_gadget_daemon.py"
-chmod +x "${INSTALL_DIR}/scripts/"*.sh
+chmod +x "${INSTALL_DIR}/scripts/"*.sh "${INSTALL_DIR}/scripts/"*.py
+
+if [[ -f "${SRC_DIR}/udev/99-airprint-usb-autopnp.rules" ]]; then
+  mkdir -p /etc/udev/rules.d
+  cp -f "${SRC_DIR}/udev/99-airprint-usb-autopnp.rules" /etc/udev/rules.d/99-airprint-usb-autopnp.rules
+  udevadm control --reload-rules 2>/dev/null || true
+fi
 
 if [[ ! -f /etc/default/airprint-linux ]]; then
   cat >/etc/default/airprint-linux <<EOF
 AIRPRINT_HOST=0.0.0.0
 AIRPRINT_PORT=${PORT}
 AIRPRINT_MAX_UPLOAD_MB=100
+AIRPRINT_AUTO_ADD=1
 AIRPRINT_GADGET_PRINTER=
 AIRPRINT_GADGET_RAW=0
 EOF
+elif ! grep -q '^AIRPRINT_AUTO_ADD=' /etc/default/airprint-linux; then
+  printf '\nAIRPRINT_AUTO_ADD=1\n' >> /etc/default/airprint-linux
 fi
 
 echo "=== [5/6] Cài đặt dịch vụ systemd ==="

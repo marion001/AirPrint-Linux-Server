@@ -19,22 +19,27 @@ PKG="${STAGE}/airprint-linux_${DEB_VER}_all"
 mkdir -p "${PKG}/DEBIAN" \
          "${PKG}/opt/airprint-linux" \
          "${PKG}/etc/systemd/system" \
-         "${PKG}/etc/default"
+         "${PKG}/etc/udev/rules.d" \
+         "${PKG}/etc/default" \
+         "${PKG}/var/lib/airprint-linux/scans"
 
 cp -rf "${ROOT}/app" "${PKG}/opt/airprint-linux/"
 cp -rf "${ROOT}/scripts" "${PKG}/opt/airprint-linux/"
 cp -f "${ROOT}/VERSION" "${PKG}/opt/airprint-linux/VERSION"
 chmod 755 "${PKG}/opt/airprint-linux/app/airprint_server.py" \
           "${PKG}/opt/airprint-linux/app/usb_gadget_daemon.py" \
-          "${PKG}/opt/airprint-linux/scripts/"*.sh
+          "${PKG}/opt/airprint-linux/scripts/"*.sh \
+          "${PKG}/opt/airprint-linux/scripts/"*.py
 
 cp -f "${ROOT}/systemd/airprint-webui.service" "${PKG}/etc/systemd/system/"
 cp -f "${ROOT}/systemd/airprint-usb-gadget.service" "${PKG}/etc/systemd/system/"
+cp -f "${ROOT}/udev/99-airprint-usb-autopnp.rules" "${PKG}/etc/udev/rules.d/"
 
 cat >"${PKG}/etc/default/airprint-linux" <<'EOF'
 AIRPRINT_HOST=0.0.0.0
 AIRPRINT_PORT=8088
 AIRPRINT_MAX_UPLOAD_MB=100
+AIRPRINT_AUTO_ADD=1
 AIRPRINT_GADGET_PRINTER=
 AIRPRINT_GADGET_RAW=0
 EOF
@@ -51,11 +56,11 @@ Priority: optional
 Architecture: all
 Maintainer: Vu Tuyen <https://www.facebook.com/TWFyaW9uMDAx>
 Depends: python3, cups, cups-bsd, cups-filters, avahi-daemon, usbutils
-Recommends: printer-driver-brlaser, printer-driver-gutenprint, printer-driver-splix, printer-driver-foo2zjs, printer-driver-hpijs, printer-driver-escpr
-Description: AirPrint Linux — Multi-printer CUPS + Avahi AirPrint + Obsidian Web UI
+Recommends: sane-utils, libsane1, sane-airscan, python3-pil, printer-driver-brlaser, printer-driver-gutenprint, printer-driver-splix, printer-driver-foo2zjs, printer-driver-hpijs, printer-driver-escpr, printer-driver-ptouch, printer-driver-dymo
+Description: AirPrint Linux Server — CUPS + AirPrint + SANE/eSCL Scanner + Obsidian Web UI
  Turns any Armbian, Raspberry Pi OS, Debian, or Ubuntu board into a wireless
- AirPrint/IPP print server with a Vietnamese Obsidian Cyber Glass web console
- and optional USB Printer Gadget (g_printer) PC bridge.
+ AirPrint/IPP print & AirScan/eSCL scan server with USB Plug-and-Play auto-setup,
+ bilingual (EN/VI) Obsidian Cyber Glass web console, and optional USB Gadget bridge.
 EOF
 
 cat >"${PKG}/DEBIAN/postinst" <<'EOF'

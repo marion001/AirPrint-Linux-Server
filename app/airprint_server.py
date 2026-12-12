@@ -8,6 +8,7 @@ Armbian, Raspberry Pi OS, Debian, or Ubuntu host (arm64, armhf, amd64).
 from __future__ import annotations
 
 import glob
+import io
 import json
 import mimetypes
 import os
@@ -16,26 +17,41 @@ import re
 import shutil
 import socket
 import subprocess
+import sys
 import tempfile
+import threading
 import time
+import uuid
+import xml.etree.ElementTree as ET
 from email.parser import BytesParser
 from email.policy import default as email_policy
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 APP_DIR = Path(__file__).resolve().parent
 STATIC_DIR = APP_DIR / "static"
+SCRIPTS_DIR = APP_DIR.parent / "scripts"
 VERSION_FILE = APP_DIR.parent / "VERSION"
 VERSION = VERSION_FILE.read_text(encoding="utf-8").strip() if VERSION_FILE.exists() else "12/12/2026"
+ENV_FILE = Path("/etc/default/airprint-linux")
 
 HOST = os.environ.get("AIRPRINT_HOST", "0.0.0.0")
 PORT = int(os.environ.get("AIRPRINT_PORT", "8088"))
 MAX_UPLOAD_BYTES = int(os.environ.get("AIRPRINT_MAX_UPLOAD_MB", "100")) * 1024 * 1024
 
+_default_scans_dir = Path(os.environ.get("AIRPRINT_SCANS_DIR", "/var/lib/airprint-linux/scans"))
+try:
+    _default_scans_dir.mkdir(parents=True, exist_ok=True)
+    SCANS_DIR = _default_scans_dir
+except OSError:
+    SCANS_DIR = Path(tempfile.gettempdir()) / "airprint-scans"
+    SCANS_DIR.mkdir(parents=True, exist_ok=True)
+
 RE_PRINTER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 RE_JOB_ID = re.compile(r"^[A-Za-z0-9._-]+-\d+$|^\d+$")
 RE_RANGE = re.compile(r"^[0-9,\-\s]{1,64}$")
+RE_SCAN_FILE = re.compile(r"^[A-Za-z0-9._-]+\.(jpg|jpeg|png|pdf)$")
 ALLOWED_MEDIA = {
     "A4", "A5", "A6", "B5", "Letter", "Legal", "Executive",
     "EnvDL", "EnvC5", "Env10", "EnvMonarch",
@@ -46,6 +62,54 @@ ALLOWED_SIDES = {"one-sided", "two-sided-long-edge", "two-sided-short-edge"}
 ALLOWED_NUP = {"1", "2", "4", "6", "9"}
 ALLOWED_ORIENT = {"auto", "3", "4", "5", "6"}
 ALLOWED_EXTS = {".pdf", ".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tif", ".tiff", ".txt", ".ps"}
+ALLOWED_SCAN_DPI = {75, 100, 150, 200, 300, 600}
+ALLOWED_SCAN_MODES = {"Color", "Gray", "Lineart"}
+ALLOWED_SCAN_FORMATS = {"jpeg", "png", "pdf"}
+SCAN_PAPER_MM = {
+    "A4": (210.0, 297.0),
+    "Letter": (215.9, 279.4),
+    "A5": (148.0, 210.0),
+    "Max": None,
+}
+
+SCAN_LOCK = threading.Lock()
+SCAN_BUSY = False
+_SCANNER_CACHE: dict = {"ts": 0.0, "devices": []}
+_ESCL_JOBS: dict[str, dict] = {}
+_ESCL_LOCK = threading.Lock()
+_ESCL_UUID = str(uuid.uuid5(uuid.NAMESPACE_DNS, f"airprint-linux-escl-{socket.gethostname()}"))
+
+
+def read_env_flag(key: str, default: str = "1") -> str:
+    if ENV_FILE.is_file():
+        for line in ENV_FILE.read_text("utf-8", errors="ignore").splitlines():
+            s = line.strip()
+            if not s or s.startswith("#") or "=" not in s:
+                continue
+            k, v = s.split("=", 1)
+            if k.strip() == key:
+                return v.strip().strip('"').strip("'")
+    return os.environ.get(key, default).strip()
+
+
+def write_env_flag(key: str, value: str) -> bool:
+    try:
+        lines = ENV_FILE.read_text("utf-8", errors="ignore").splitlines() if ENV_FILE.is_file() else []
+        updated = False
+        new_lines = []
+        for line in lines:
+            if line.strip().startswith(f"{key}="):
+                new_lines.append(f"{key}={value}")
+                updated = True
+            else:
+                new_lines.append(line)
+        if not updated:
+            new_lines.append(f"{key}={value}")
+        ENV_FILE.parent.mkdir(parents=True, exist_ok=True)
+        ENV_FILE.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
+        return True
+    except OSError:
+        return False
 
 
 def run_cmd(args: list[str], timeout: int = 15, input_bytes: bytes | None = None) -> tuple[int, str, str]:
@@ -173,6 +237,10 @@ def get_system_info() -> dict:
         "udc": udcs,
         "gadget_ready": gadget_dev,
         "usb_devices": usb_devices,
+        "auto_add": read_env_flag("AIRPRINT_AUTO_ADD", "1") not in ("0", "false", "no", "off"),
+        "sane_installed": shutil.which("scanimage") is not None,
+        "scan_busy": SCAN_BUSY,
+        "escl_url": f"http://{get_primary_ip()}:{PORT}/eSCL",
     }
 
 
@@ -360,7 +428,265 @@ def read_logs(lines: int = 120) -> str:
     )
     if rc == 0 and out.strip():
         return out
-    return read_text("/var/log/cups/error_log")[-8192:] or "Chưa có nhật ký."
+    return read_text("/var/log/cups/error_log")[-8192:] or "No logs available."
+
+
+# ---------------------------------------------------------------------------
+# SANE Scanner & AirScan (eSCL) engine
+
+def list_scanners(force: bool = False) -> list[dict]:
+    if shutil.which("scanimage") is None:
+        return []
+    now = time.time()
+    if not force and (now - _SCANNER_CACHE["ts"]) < 15.0:
+        return list(_SCANNER_CACHE["devices"])
+    rc, out, _ = run_cmd(["scanimage", "-f", "%d|%v|%m|%t%n"], timeout=18)
+    devices: list[dict] = []
+    if rc == 0:
+        for line in out.splitlines():
+            line = line.strip()
+            if not line or "|" not in line:
+                continue
+            parts = line.split("|")
+            if len(parts) < 4:
+                continue
+            dev, vendor, model, stype = [p.strip() for p in parts[:4]]
+            # Skip our own eSCL advertisement (localhost, LAN IP, IPv6 link-local, or sane-airscan loopback)
+            low_all = f"{dev} {model} {stype}".lower()
+            if (
+                "airprint linux scanner" in low_all
+                or f":{PORT}" in dev
+                or "127.0.0.1" in low_all
+                or "localhost" in dev.lower()
+            ):
+                continue
+            label = f"{vendor} {model}".strip() or dev
+            devices.append({
+                "device": dev,
+                "vendor": vendor,
+                "model": model,
+                "type": stype,
+                "label": label,
+            })
+    _SCANNER_CACHE["ts"] = now
+    _SCANNER_CACHE["devices"] = devices
+    return list(devices)
+
+
+def list_scans() -> list[dict]:
+    items: list[dict] = []
+    try:
+        files = sorted(SCANS_DIR.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True)
+    except OSError:
+        return []
+    for p in files:
+        if not p.is_file() or not RE_SCAN_FILE.match(p.name):
+            continue
+        st = p.stat()
+        ext = p.suffix.lstrip(".").lower()
+        items.append({
+            "filename": p.name,
+            "size": st.st_size,
+            "mtime": int(st.st_mtime),
+            "time": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(st.st_mtime)),
+            "format": "jpeg" if ext == "jpg" else ext,
+            "url": f"/api/scans/{p.name}",
+        })
+    return items[:50]
+
+
+def prune_old_scans(max_keep: int = 50) -> None:
+    try:
+        files = sorted(
+            [p for p in SCANS_DIR.iterdir() if p.is_file() and RE_SCAN_FILE.match(p.name)],
+            key=lambda p: p.stat().st_mtime,
+            reverse=True,
+        )
+        for old in files[max_keep:]:
+            old.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def perform_scan(
+    device: str = "",
+    dpi: int = 150,
+    mode: str = "Color",
+    paper: str = "A4",
+    source: str = "Flatbed",
+    fmt: str = "jpeg",
+    save: bool = True,
+) -> tuple[bytes, str, dict | None]:
+    """Run SANE scanimage and return (file_bytes, content_type, saved_meta)."""
+    global SCAN_BUSY
+    if shutil.which("scanimage") is None:
+        raise RuntimeError("SANE (scanimage) is not installed on this host")
+    if dpi not in ALLOWED_SCAN_DPI:
+        dpi = 150
+    if mode not in ALLOWED_SCAN_MODES:
+        mode = "Color"
+    if fmt not in ALLOWED_SCAN_FORMATS:
+        fmt = "jpeg"
+
+    if not device:
+        scanners = list_scanners(force=True)
+        if not scanners:
+            raise RuntimeError("No SANE scanner detected. Check USB cable or network scanner.")
+        device = scanners[0]["device"]
+
+    has_pil = False
+    try:
+        from PIL import Image  # type: ignore
+        has_pil = True
+    except ImportError:
+        Image = None
+
+    with SCAN_LOCK:
+        SCAN_BUSY = True
+        try:
+            def build_cmd(include_source: bool, include_geom: bool, out_fmt: str) -> list[str]:
+                c = ["scanimage", "-d", device, "--resolution", str(dpi), "--mode", mode, f"--format={out_fmt}"]
+                if include_source and source in ("Flatbed", "ADF"):
+                    c += ["--source", source]
+                dims = SCAN_PAPER_MM.get(paper)
+                if include_geom and dims:
+                    c += ["-l", "0", "-t", "0", "-x", f"{dims[0]:.1f}", "-y", f"{dims[1]:.1f}"]
+                return c
+
+            raw_fmt = "pnm" if has_pil else ("png" if fmt == "png" else "jpeg")
+            # Try with requested source + geometry; retry gracefully if backend rejects --source or -x/-y
+            attempts = [
+                (source == "ADF", paper != "Max"),
+                (False, paper != "Max"),
+                (False, False),
+            ]
+            last_err = ""
+            raw_bytes = b""
+            for inc_src, inc_geom in attempts:
+                p = subprocess.run(
+                    build_cmd(inc_src, inc_geom, raw_fmt),
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    timeout=180,
+                    check=False,
+                )
+                if p.returncode == 0 and len(p.stdout) > 64:
+                    raw_bytes = p.stdout
+                    break
+                last_err = p.stderr.decode("utf-8", "replace").strip()
+            if not raw_bytes:
+                raise RuntimeError(last_err or "Scanner failed to return image data")
+
+            if has_pil and Image is not None:
+                img = Image.open(io.BytesIO(raw_bytes))
+                buf = io.BytesIO()
+                if fmt == "jpeg":
+                    if img.mode not in ("RGB", "L"):
+                        img = img.convert("RGB")
+                    img.save(buf, format="JPEG", quality=88, dpi=(dpi, dpi))
+                    out_bytes, ctype, ext = buf.getvalue(), "image/jpeg", "jpg"
+                elif fmt == "png":
+                    img.save(buf, format="PNG", dpi=(dpi, dpi))
+                    out_bytes, ctype, ext = buf.getvalue(), "image/png", "png"
+                else:
+                    if img.mode not in ("RGB", "L"):
+                        img = img.convert("RGB")
+                    img.save(buf, format="PDF", resolution=float(dpi))
+                    out_bytes, ctype, ext = buf.getvalue(), "application/pdf", "pdf"
+            else:
+                if fmt == "pdf":
+                    raise RuntimeError("PDF export requires python3-pil (sudo apt install python3-pil)")
+                ext = "png" if raw_fmt == "png" else "jpg"
+                ctype = "image/png" if raw_fmt == "png" else "image/jpeg"
+                out_bytes = raw_bytes
+
+            meta = None
+            if save:
+                ts = time.strftime("%Y%m%d_%H%M%S")
+                fname = f"scan_{ts}_{dpi}dpi.{ext}"
+                out_path = SCANS_DIR / fname
+                out_path.write_bytes(out_bytes)
+                prune_old_scans(50)
+                meta = {
+                    "filename": fname,
+                    "size": len(out_bytes),
+                    "mtime": int(time.time()),
+                    "time": time.strftime("%Y-%m-%d %H:%M:%S"),
+                    "format": fmt,
+                    "dpi": dpi,
+                    "mode": mode,
+                    "url": f"/api/scans/{fname}",
+                }
+            return out_bytes, ctype, meta
+        finally:
+            SCAN_BUSY = False
+
+
+def run_auto_pnp(force: bool = True, delay: float = 0.0) -> dict:
+    script = SCRIPTS_DIR / "auto-add-usb-printer.py"
+    if not script.is_file():
+        return {"ok": False, "error": "auto-add-usb-printer.py not found", "added": []}
+    cmd = [sys.executable, str(script), "--json", "--delay", str(delay)]
+    if force:
+        cmd.append("--force")
+    rc, out, err = run_cmd(cmd, timeout=45)
+    if rc == 0 and out.strip():
+        try:
+            return json.loads(out.strip().splitlines()[-1])
+        except json.JSONDecodeError:
+            pass
+    return {"ok": rc == 0, "added": [], "error": err.strip() if rc != 0 else ""}
+
+
+def escl_capabilities_xml() -> bytes:
+    host = socket.gethostname()
+    xml = f'''<?xml version="1.0" encoding="UTF-8"?>
+<scan:ScannerCapabilities xmlns:scan="http://schemas.hp.com/imaging/escl/2011/05/03" xmlns:pwg="http://www.pwg.org/schemas/2010/12/sm">
+  <pwg:Version>2.63</pwg:Version>
+  <pwg:MakeAndModel>AirPrint Linux Scanner ({host})</pwg:MakeAndModel>
+  <scan:UUID>{_ESCL_UUID}</scan:UUID>
+  <scan:AdminURI>http://{get_primary_ip()}:{PORT}/</scan:AdminURI>
+  <scan:Platen>
+    <scan:PlatenInputCaps>
+      <scan:MinWidth>300</scan:MinWidth>
+      <scan:MaxWidth>2550</scan:MaxWidth>
+      <scan:MinHeight>300</scan:MinHeight>
+      <scan:MaxHeight>3508</scan:MaxHeight>
+      <scan:MaxScanRegions>1</scan:MaxScanRegions>
+      <scan:SettingProfiles>
+        <scan:SettingProfile>
+          <scan:ColorModes>
+            <scan:ColorMode>RGB24</scan:ColorMode>
+            <scan:ColorMode>Grayscale8</scan:ColorMode>
+          </scan:ColorModes>
+          <scan:DocumentFormats>
+            <pwg:DocumentFormat>image/jpeg</pwg:DocumentFormat>
+            <pwg:DocumentFormat>application/pdf</pwg:DocumentFormat>
+          </scan:DocumentFormats>
+          <scan:SupportedResolutions>
+            <scan:DiscreteResolutions>
+              <scan:DiscreteResolution><scan:XResolution>75</scan:XResolution><scan:YResolution>75</scan:YResolution></scan:DiscreteResolution>
+              <scan:DiscreteResolution><scan:XResolution>150</scan:XResolution><scan:YResolution>150</scan:YResolution></scan:DiscreteResolution>
+              <scan:DiscreteResolution><scan:XResolution>300</scan:XResolution><scan:YResolution>300</scan:YResolution></scan:DiscreteResolution>
+              <scan:DiscreteResolution><scan:XResolution>600</scan:XResolution><scan:YResolution>600</scan:YResolution></scan:DiscreteResolution>
+            </scan:DiscreteResolutions>
+          </scan:SupportedResolutions>
+        </scan:SettingProfile>
+      </scan:SettingProfiles>
+    </scan:PlatenInputCaps>
+  </scan:Platen>
+</scan:ScannerCapabilities>'''
+    return xml.encode("utf-8")
+
+
+def escl_status_xml() -> bytes:
+    state = "Processing" if SCAN_BUSY else "Idle"
+    xml = f'''<?xml version="1.0" encoding="UTF-8"?>
+<scan:ScannerStatus xmlns:scan="http://schemas.hp.com/imaging/escl/2011/05/03" xmlns:pwg="http://www.pwg.org/schemas/2010/12/sm">
+  <pwg:Version>2.63</pwg:Version>
+  <pwg:State>{state}</pwg:State>
+</scan:ScannerStatus>'''
+    return xml.encode("utf-8")
 
 
 class AirPrintHandler(BaseHTTPRequestHandler):
@@ -408,6 +734,85 @@ class AirPrintHandler(BaseHTTPRequestHandler):
             n = int((qs.get("n") or ["120"])[0])
             self.send_json({"logs": read_logs(n)})
             return
+        if path == "/api/scanners":
+            force = (qs.get("refresh") or ["0"])[0] in ("1", "true")
+            self.send_json({
+                "sane_installed": shutil.which("scanimage") is not None,
+                "scanners": list_scanners(force=force),
+            })
+            return
+        if path == "/api/scans":
+            self.send_json({"scans": list_scans()})
+            return
+        if path.startswith("/api/scans/"):
+            fname = unquote(path[len("/api/scans/"):])
+            if not RE_SCAN_FILE.match(fname):
+                self.send_json({"error": "Invalid filename"}, 400)
+                return
+            fpath = SCANS_DIR / fname
+            if not fpath.is_file():
+                self.send_json({"error": "Scan not found"}, 404)
+                return
+            data = fpath.read_bytes()
+            ctype, _ = mimetypes.guess_type(str(fpath))
+            self.send_response(200)
+            self.send_header("Content-Type", ctype or "application/octet-stream")
+            if (qs.get("download") or ["0"])[0] == "1":
+                self.send_header("Content-Disposition", f'attachment; filename="{fname}"')
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+
+        # AirScan / eSCL endpoints (Apple Image Capture, Mopria, Windows Scan)
+        if path == "/eSCL/ScannerCapabilities":
+            data = escl_capabilities_xml()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/xml; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        if path == "/eSCL/ScannerStatus":
+            data = escl_status_xml()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/xml; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        if path.startswith("/eSCL/ScanJobs/") and path.endswith("/NextDocument"):
+            job_id = path[len("/eSCL/ScanJobs/"):-len("/NextDocument")].strip("/")
+            with _ESCL_LOCK:
+                job = _ESCL_JOBS.get(job_id)
+                if not job or job.get("served"):
+                    self.send_response(404)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                job["served"] = True
+            try:
+                data, ctype, _ = perform_scan(
+                    dpi=job["dpi"],
+                    mode=job["mode"],
+                    paper="A4",
+                    source="Flatbed",
+                    fmt=job["fmt"],
+                    save=False,
+                )
+                self.send_response(200)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+            except Exception as exc:
+                msg = str(exc).encode("utf-8")
+                self.send_response(503)
+                self.send_header("Content-Type", "text/plain; charset=utf-8")
+                self.send_header("Content-Length", str(len(msg)))
+                self.end_headers()
+                self.wfile.write(msg)
+            return
 
         # Static assets
         rel = "index.html" if path in ("/", "") else path.lstrip("/")
@@ -427,6 +832,19 @@ class AirPrintHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def do_DELETE(self) -> None:
+        parsed = urlparse(self.path)
+        path = parsed.path
+        if path.startswith("/eSCL/ScanJobs/"):
+            job_id = path[len("/eSCL/ScanJobs/"):].strip("/")
+            with _ESCL_LOCK:
+                _ESCL_JOBS.pop(job_id, None)
+            self.send_response(200)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        self.send_json({"error": "Not found"}, 404)
+
     def do_POST(self) -> None:
         parsed = urlparse(self.path)
         path = parsed.path
@@ -435,22 +853,152 @@ class AirPrintHandler(BaseHTTPRequestHandler):
             self.handle_print()
             return
 
+        if path == "/eSCL/ScanJobs":
+            self.handle_escl_create_job()
+            return
+
         try:
             body = self.read_json_body()
         except Exception:
-            self.send_json({"error": "Dữ liệu JSON không hợp lệ"}, 400)
+            self.send_json({"error": "Invalid JSON payload"}, 400)
             return
 
         if path == "/api/printers/add":
             self.handle_add_printer(body)
+        elif path == "/api/printers/auto-add":
+            res = run_auto_pnp(force=True, delay=0.0)
+            self.send_json(res, 200 if res.get("ok") else 500)
         elif path == "/api/printers/action":
             self.handle_printer_action(body)
         elif path == "/api/jobs/cancel":
             self.handle_cancel_job(body)
+        elif path == "/api/scan":
+            self.handle_scan(body)
+        elif path == "/api/photocopy":
+            self.handle_photocopy(body)
+        elif path == "/api/scans/delete":
+            self.handle_delete_scan(body)
+        elif path == "/api/scans/print":
+            self.handle_print_scan(body)
         elif path == "/api/system/action":
             self.handle_system_action(body)
         else:
-            self.send_json({"error": "Endpoint không tồn tại"}, 404)
+            self.send_json({"error": "Endpoint not found"}, 404)
+
+    def handle_escl_create_job(self) -> None:
+        length = int(self.headers.get("Content-Length", "0"))
+        raw = self.rfile.read(min(length, 65536)) if length > 0 else b""
+        dpi, mode, fmt = 150, "Color", "jpeg"
+        try:
+            if raw:
+                root = ET.fromstring(raw)
+                for el in root.iter():
+                    tag = el.tag.split("}")[-1]
+                    txt = (el.text or "").strip()
+                    if tag == "XResolution" and txt.isdigit():
+                        v = int(txt)
+                        dpi = v if v in ALLOWED_SCAN_DPI else 150
+                    elif tag == "ColorMode":
+                        if "Gray" in txt:
+                            mode = "Gray"
+                        elif "Black" in txt:
+                            mode = "Lineart"
+                        else:
+                            mode = "Color"
+                    elif tag == "DocumentFormat":
+                        fmt = "pdf" if "pdf" in txt.lower() else "jpeg"
+        except Exception:
+            pass
+        job_id = uuid.uuid4().hex[:12]
+        with _ESCL_LOCK:
+            # Keep job table bounded
+            if len(_ESCL_JOBS) > 20:
+                _ESCL_JOBS.clear()
+            _ESCL_JOBS[job_id] = {"dpi": dpi, "mode": mode, "fmt": fmt, "served": False, "ts": time.time()}
+        host_hdr = self.headers.get("Host") or f"{get_primary_ip()}:{PORT}"
+        self.send_response(201)
+        self.send_header("Location", f"http://{host_hdr}/eSCL/ScanJobs/{job_id}")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def handle_scan(self, body: dict) -> None:
+        device = str(body.get("device") or "").strip()
+        dpi = int(body.get("dpi") or 150)
+        mode = str(body.get("mode") or "Color").strip()
+        paper = str(body.get("paper") or "A4").strip()
+        source = str(body.get("source") or "Flatbed").strip()
+        fmt = str(body.get("format") or "jpeg").strip().lower()
+        try:
+            _, _, meta = perform_scan(device=device, dpi=dpi, mode=mode, paper=paper, source=source, fmt=fmt, save=True)
+            self.send_json({"ok": True, "scan": meta})
+        except Exception as exc:
+            self.send_json({"error": str(exc)}, 500)
+
+    def handle_photocopy(self, body: dict) -> None:
+        device = str(body.get("device") or "").strip()
+        printer = str(body.get("printer") or "").strip()
+        if printer and not RE_PRINTER.match(printer):
+            self.send_json({"error": "Invalid printer name"}, 400)
+            return
+        dpi = int(body.get("dpi") or 300)
+        mode = str(body.get("mode") or "Gray").strip()
+        paper = str(body.get("paper") or "A4").strip()
+        source = str(body.get("source") or "Flatbed").strip()
+        copies = max(1, min(20, int(body.get("copies") or 1)))
+        try:
+            _, _, meta = perform_scan(device=device, dpi=dpi, mode=mode, paper=paper, source=source, fmt="jpeg", save=True)
+            assert meta is not None
+            fpath = SCANS_DIR / meta["filename"]
+            cmd = ["lp"]
+            if printer:
+                cmd += ["-d", printer]
+            cmd += ["-n", str(copies), "-t", f"Photocopy {meta['filename']}", "-o", "fit-to-page"]
+            if paper in ALLOWED_MEDIA:
+                cmd += ["-o", f"media={paper}"]
+            if mode != "Color":
+                cmd += ["-o", "ColorModel=Gray", "-o", "print-color-mode=monochrome"]
+            cmd.append(str(fpath))
+            rc, out, err = run_cmd(cmd, timeout=30)
+            if rc != 0:
+                self.send_json({"error": err.strip() or out.strip() or "Failed to send photocopy to printer"}, 500)
+                return
+            self.send_json({"ok": True, "scan": meta, "message": out.strip() or "Photocopy sent to printer"})
+        except Exception as exc:
+            self.send_json({"error": str(exc)}, 500)
+
+    def handle_delete_scan(self, body: dict) -> None:
+        fname = str(body.get("filename") or "").strip()
+        if not RE_SCAN_FILE.match(fname):
+            self.send_json({"error": "Invalid filename"}, 400)
+            return
+        fpath = SCANS_DIR / fname
+        if fpath.is_file():
+            fpath.unlink(missing_ok=True)
+        self.send_json({"ok": True})
+
+    def handle_print_scan(self, body: dict) -> None:
+        fname = str(body.get("filename") or "").strip()
+        printer = str(body.get("printer") or "").strip()
+        copies = max(1, min(99, int(body.get("copies") or 1)))
+        if not RE_SCAN_FILE.match(fname):
+            self.send_json({"error": "Invalid filename"}, 400)
+            return
+        if printer and not RE_PRINTER.match(printer):
+            self.send_json({"error": "Invalid printer name"}, 400)
+            return
+        fpath = SCANS_DIR / fname
+        if not fpath.is_file():
+            self.send_json({"error": "Scan file not found"}, 404)
+            return
+        cmd = ["lp"]
+        if printer:
+            cmd += ["-d", printer]
+        cmd += ["-n", str(copies), "-t", fname, "-o", "fit-to-page", "-o", "media=A4", str(fpath)]
+        rc, out, err = run_cmd(cmd, timeout=30)
+        if rc != 0:
+            self.send_json({"error": err.strip() or out.strip() or "Failed to print scan"}, 500)
+            return
+        self.send_json({"ok": True, "message": out.strip() or "Sent scan to printer"})
 
     def handle_print(self) -> None:
         ctype = self.headers.get("Content-Type", "")
@@ -637,16 +1185,25 @@ class AirPrintHandler(BaseHTTPRequestHandler):
             rc, _, err = run_cmd(["systemctl", "start", "airprint-usb-gadget"], timeout=15)
         elif action == "gadget_stop":
             rc, _, err = run_cmd(["systemctl", "stop", "airprint-usb-gadget"], timeout=15)
+        elif action == "auto_add_on":
+            ok = write_env_flag("AIRPRINT_AUTO_ADD", "1")
+            rc, err = (0, "") if ok else (1, "Cannot write /etc/default/airprint-linux")
+        elif action == "auto_add_off":
+            ok = write_env_flag("AIRPRINT_AUTO_ADD", "0")
+            rc, err = (0, "") if ok else (1, "Cannot write /etc/default/airprint-linux")
         else:
-            self.send_json({"error": "Hành động hệ thống không hợp lệ"}, 400)
+            self.send_json({"error": "Invalid system action"}, 400)
             return
         if rc != 0:
-            self.send_json({"error": err.strip() or f"Lệnh {action} thất bại"}, 500)
+            self.send_json({"error": err.strip() or f"Action {action} failed"}, 500)
             return
         self.send_json({"ok": True})
 
 
 def main() -> None:
+    # Run one non-blocking USB Plug-and-Play check on startup (handles printers plugged in before boot & Docker)
+    if read_env_flag("AIRPRINT_AUTO_ADD", "1") not in ("0", "false", "no", "off"):
+        threading.Thread(target=lambda: run_auto_pnp(force=False, delay=2.0), daemon=True).start()
     server = ThreadingHTTPServer((HOST, PORT), AirPrintHandler)
     print(f"AirPrint Linux {VERSION} listening on http://{HOST}:{PORT}", flush=True)
     try:

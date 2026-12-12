@@ -1,26 +1,416 @@
 'use strict';
 
 const $ = (id) => document.getElementById(id);
+
+const I18N = {
+  en: {
+    reloadTitle: 'Reload page',
+    tabPrint: 'Printers',
+    tabScan: 'Scan & Copy',
+    tabAdd: 'Add Printer',
+    tabCard: 'ID Card',
+    tabSystem: 'System & OTG',
+    installedPrinters: 'Installed Printers',
+    btnAutoPnp: 'Auto-Detect USB',
+    btnRefresh: 'Refresh',
+    btnGoAdd: '+ Add Printer',
+    noPrinters: 'No printers configured yet. Plug in a USB printer (auto-detected) or click Add Printer.',
+    quickPrintTitle: 'Quick Print (PDF / Image / Text)',
+    dzTitle: 'Drag & drop a PDF or image here',
+    dzSub: 'Or click to browse (max 100 MB · PDF, JPG, PNG, WebP, TXT)',
+    lblTargetPrinter: 'Target Printer',
+    lblCopies: 'Copies',
+    lblMedia: 'Paper Size',
+    optEnvDL: 'Envelope DL',
+    optEnvC5: 'Envelope C5',
+    optEnv10: 'Envelope #10',
+    optLabel100x150: 'Shipping Label 100 × 150 mm',
+    optLabel100x100: 'Label 100 × 100 mm',
+    optReceipt80: 'Receipt K80 (80 mm)',
+    optReceipt58: 'Receipt K58 (58 mm)',
+    lblDuplex: 'Duplex Mode',
+    optOneSided: 'One-sided (Simplex)',
+    optTwoLong: 'Two-sided (Long edge)',
+    optTwoShort: 'Two-sided (Short edge)',
+    lblNup: 'Pages per Sheet (N-up)',
+    optNup1: '1 page / sheet',
+    optNup2: '2 pages / sheet',
+    optNup4: '4 pages / sheet',
+    optNup6: '6 pages / sheet',
+    optNup9: '9 pages / sheet',
+    lblPageSet: 'Page Subset (Manual Duplex)',
+    optPageAll: 'All pages',
+    optPageOdd: 'Odd pages only (1, 3, 5…)',
+    optPageEven: 'Even pages only (2, 4, 6…)',
+    lblPageRanges: 'Page Range (Optional)',
+    phPageRanges: 'e.g. 1-3, 5, 8-10',
+    lblOrient: 'Orientation',
+    optAuto: 'Auto',
+    optPortrait: 'Portrait',
+    optLandscape: 'Landscape',
+    lblColor: 'Color Mode',
+    optMono: 'Monochrome (Laser / Saver)',
+    optColor: 'Color (Inkjet / Color Laser)',
+    chkFit: 'Fit to page',
+    chkReverse: 'Reverse page order',
+    btnPrintSubmit: 'Send Print Job',
+    jobsTitle: 'Print Queue & History',
+    noJobs: 'No print jobs yet.',
+    scanHeading: 'Document Scanner & Photocopy',
+    scanSub: 'Scan from any USB/network SANE scanner to JPEG, PNG, or PDF — or photocopy directly to a printer. Also advertised over Wi-Fi AirScan (eSCL).',
+    btnRefreshScanners: 'Scan for Scanners',
+    scanSettingsTitle: 'Scan & Copy Settings',
+    lblScanner: 'Scanner Device',
+    lblDpi: 'Resolution (DPI)',
+    lblScanMode: 'Color Mode',
+    optScanColor: 'Color',
+    optScanGray: 'Grayscale',
+    optScanBW: 'Black & White',
+    lblScanPaper: 'Scan Area',
+    optScanMax: 'Full Platen (Max)',
+    lblScanSource: 'Source',
+    optFlatbed: 'Flatbed Glass',
+    optADF: 'ADF Feeder',
+    lblScanFmt: 'Output Format',
+    lblCopyPrinter: 'Photocopy Printer',
+    lblCopyCount: 'Photocopy Copies',
+    btnStartScan: 'Scan Document',
+    btnPhotocopy: '1-Click Photocopy',
+    btnCopyEscl: 'Copy eSCL',
+    scanPreviewTitle: 'Latest Scan Preview',
+    btnDownload: 'Download',
+    btnPrintThis: 'Print',
+    noScanPreview: 'Place a page on the scanner and click Scan Document.',
+    savedScansTitle: 'Recent Scanned Documents',
+    noSavedScans: 'No scanned files saved yet.',
+    addHeading: 'Add USB / Network Printer',
+    addSub: 'USB printers are auto-added via Plug & Play. Use this page to add network printers or manually pick a specific PPD driver.',
+    btnScanDevices: 'Scan Devices',
+    step1Devices: '1. Discovered Devices',
+    clickScanDevices: 'Click Scan Devices to search connected USB and LAN printers.',
+    step2Config: '2. Queue & Driver Setup',
+    lblQueueName: 'Printer Name (AirPrint / LAN, ASCII only)',
+    lblUri: 'Device URI',
+    lblDriverSearch: 'Search Driver (PPD)',
+    phDriverSearch: 'e.g. LBP2900, P1102, brlaser, Gutenprint, raw…',
+    btnSearch: 'Search',
+    lblSelectDriver: 'Select Driver',
+    lblDesc: 'Display Description',
+    lblLoc: 'Location (Optional)',
+    chkDefault: 'Set as default printer',
+    btnCreatePrinter: 'Add Printer & Share via AirPrint',
+    cardHeading: '2-Sided ID Card Composer (A4)',
+    cardSub: 'Processed locally in your browser — places front and back sides at exact 85.6 × 54 mm ID-1 physical scale on A4 and prints in one click.',
+    lblCardFront: 'Front Side Image',
+    lblCardBack: 'Back Side Image',
+    chkCardBorder: 'Draw thin cut-guide border around cards',
+    btnPrintCard: 'Print ID Sheet Now',
+    btnDownloadCard: 'Download A4 PNG',
+    sysHeading: 'System, Auto-PnP & USB OTG Bridge',
+    sysSub: 'Monitor board telemetry, USB Plug-and-Play automation, connected USB devices, and optional USB Gadget OTG bridge.',
+    btnRestartCups: 'Restart CUPS & AirPrint',
+    btnLoadLogs: 'Load Logs',
+    sysHwTitle: 'Hardware & Services',
+    gadgetTitle: 'USB Printer Gadget Bridge (Simultaneous Wi-Fi + PC USB)',
+    gadgetDesc: 'On boards with a USB OTG Device Controller (/sys/class/udc/*), enabling this bridge exposes the OTG port as a virtual USB printer to your PC while sharing the same CUPS queue with Wi-Fi AirPrint.',
+    btnGadgetStart: 'Start USB Gadget',
+    btnGadgetStop: 'Stop Bridge',
+    usbListTitle: 'Connected USB Devices (lsusb)',
+    logsTitle: 'Recent Service Logs',
+    logsPlaceholder: 'Click "Load Logs" to inspect CUPS, Avahi, and AirPrint Linux Server logs.',
+    lblVersion: 'Version',
+    footerTag: 'CUPS + Avahi AirPrint + SANE/eSCL AirScan · Portable Linux',
+    // Dynamic strings
+    copiedOk: 'Copied to clipboard',
+    copiedFail: 'Auto-copy blocked on HTTP — please highlight and copy manually',
+    stReady: 'Ready',
+    stPrinting: 'Printing',
+    stStopped: 'Paused',
+    badgeDefault: 'Default',
+    btnCopyIpp: 'Copy IPP',
+    btnTestPage: 'Test Page',
+    btnSetDefault: 'Set Default',
+    btnEnable: 'Resume',
+    btnPause: 'Pause',
+    btnClear: 'Clear Queue',
+    btnDelete: 'Delete',
+    btnCancel: 'Cancel',
+    btnSelect: 'Select',
+    jobActive: 'Processing',
+    jobDone: 'Completed',
+    noPrinterOpt: 'No printer configured',
+    noScannerOpt: 'No SANE scanner detected',
+    saneMissingOpt: 'SANE (scanimage) not installed',
+    scanningBusy: 'Scanning document… please wait',
+    photocopyBusy: 'Scanning & sending to printer…',
+    scanDone: 'Scan completed',
+    photocopyDone: 'Photocopy sent to printer',
+    autoPnpAdded: 'Auto-added USB printer(s): ',
+    autoPnpNone: 'No new USB printers found (all already configured or none plugged in).',
+    autoAddOn: 'USB Auto-PnP: ON (Click to Disable)',
+    autoAddOff: 'USB Auto-PnP: OFF (Click to Enable)',
+    confirmDeletePrinter: 'Remove printer "{name}" from CUPS?',
+    confirmDeleteScan: 'Delete scanned file "{name}"?',
+    pickFileFirst: 'Please select or drop a PDF/image file first',
+    pickCardFirst: 'Please choose at least one ID card image first',
+    cardFrontPh: 'Front Side (85.6 × 54 mm)',
+    cardBackPh: 'Back Side (85.6 × 54 mm)',
+    selectedFile: 'Selected: {name} ({kb} KB)',
+    scanningDevices: 'Scanning USB & network printers…',
+    noDiscovered: 'No printers detected. Check USB cable & power, then click Scan Devices.',
+    noUsb: '(No external USB devices detected)',
+    printStation: 'Print Server',
+    freeDisk: 'Free',
+    kvBoard: 'Board / Arch',
+    kvOs: 'OS / Kernel',
+    kvWeb: 'Web Console / AirScan',
+    kvCups: 'CUPS Admin / IPP',
+    kvMem: 'RAM / Free Disk',
+    kvTemp: 'CPU Temperature',
+    kvNoSensor: 'No sensor',
+    kvServices: 'CUPS / Avahi / SANE',
+    kvAutoPnp: 'USB Auto Plug-and-Play',
+    kvEnabled: 'Enabled',
+    kvDisabled: 'Disabled',
+    kvUdc: 'USB OTG Controller (UDC)',
+    kvNoUdc: 'No UDC detected on this board',
+    kvGdev: 'Device /dev/g_printer0',
+    kvGready: 'Ready (active)',
+    kvGoff: 'Inactive',
+    kvGsvc: 'Service airprint-usb-gadget',
+    openPdf: 'Open PDF',
+  },
+  vi: {
+    reloadTitle: 'Tải lại trang',
+    tabPrint: 'Máy in',
+    tabScan: 'Quét & Photo',
+    tabAdd: 'Thêm máy in',
+    tabCard: 'Ghép CCCD',
+    tabSystem: 'Hệ thống & OTG',
+    installedPrinters: 'Danh sách máy in đã cài',
+    btnAutoPnp: 'Tự nhận USB ngay',
+    btnRefresh: 'Làm mới',
+    btnGoAdd: '+ Thêm máy in',
+    noPrinters: 'Chưa có máy in nào. Cắm cáp USB máy in (tự nhận tự động) hoặc bấm + Thêm máy in.',
+    quickPrintTitle: 'In nhanh tài liệu (PDF / Ảnh / Văn bản)',
+    dzTitle: 'Kéo thả tệp PDF hoặc ảnh vào đây',
+    dzSub: 'Hoặc bấm để chọn tệp (tối đa 100 MB · PDF, JPG, PNG, WebP, TXT)',
+    lblTargetPrinter: 'Máy in đích',
+    lblCopies: 'Số bản in',
+    lblMedia: 'Khổ giấy',
+    optEnvDL: 'Phong bì DL',
+    optEnvC5: 'Phong bì C5',
+    optEnv10: 'Phong bì #10',
+    optLabel100x150: 'Tem vận đơn 100 × 150 mm',
+    optLabel100x100: 'Tem 100 × 100 mm',
+    optReceipt80: 'Hóa đơn K80 (80 mm)',
+    optReceipt58: 'Hóa đơn K58 (58 mm)',
+    lblDuplex: 'Chế độ 2 mặt',
+    optOneSided: 'In 1 mặt',
+    optTwoLong: 'In 2 mặt (lật cạnh dài)',
+    optTwoShort: 'In 2 mặt (lật cạnh ngắn)',
+    lblNup: 'Ghép trang / tờ (N-up)',
+    optNup1: '1 trang / tờ',
+    optNup2: '2 trang / tờ',
+    optNup4: '4 trang / tờ',
+    optNup6: '6 trang / tờ',
+    optNup9: '9 trang / tờ',
+    lblPageSet: 'Tập trang (in 2 mặt thủ công)',
+    optPageAll: 'Tất cả các trang',
+    optPageOdd: 'Chỉ trang lẻ (1, 3, 5…)',
+    optPageEven: 'Chỉ trang chẵn (2, 4, 6…)',
+    lblPageRanges: 'Khoảng trang (tùy chọn)',
+    phPageRanges: 'VD: 1-3, 5, 8-10',
+    lblOrient: 'Hướng giấy',
+    optAuto: 'Tự động',
+    optPortrait: 'Dọc (Portrait)',
+    optLandscape: 'Ngang (Landscape)',
+    lblColor: 'Chế độ màu',
+    optMono: 'Đen trắng (Laser / Tiết kiệm)',
+    optColor: 'Màu (Máy phun / Laser màu)',
+    chkFit: 'Tự co vừa trang (Fit to page)',
+    chkReverse: 'Đảo ngược thứ tự trang',
+    btnPrintSubmit: 'Gửi lệnh in ngay',
+    jobsTitle: 'Hàng đợi & Lịch sử lệnh in',
+    noJobs: 'Chưa có lệnh in nào.',
+    scanHeading: 'Quét tài liệu & Photocopy 1 chạm',
+    scanSub: 'Quét từ mọi máy scan / máy đa năng USB & mạng (SANE) ra JPEG, PNG hoặc PDF — hoặc Photocopy thẳng sang máy in. Tự quảng bá AirScan (eSCL) qua Wi-Fi.',
+    btnRefreshScanners: 'Quét tìm máy scan',
+    scanSettingsTitle: 'Thiết lập Quét & Photocopy',
+    lblScanner: 'Máy quét (Scanner)',
+    lblDpi: 'Độ phân giải (DPI)',
+    lblScanMode: 'Chế độ màu',
+    optScanColor: 'Màu (Color)',
+    optScanGray: 'Thang xám (Gray)',
+    optScanBW: 'Đen trắng (Lineart)',
+    lblScanPaper: 'Khổ quét',
+    optScanMax: 'Toàn mặt kính (Max)',
+    lblScanSource: 'Nguồn nạp giấy',
+    optFlatbed: 'Mặt kính (Flatbed)',
+    optADF: 'Khay nạp tự động (ADF)',
+    lblScanFmt: 'Định dạng lưu',
+    lblCopyPrinter: 'Máy in Photocopy',
+    lblCopyCount: 'Số bản Photocopy',
+    btnStartScan: 'Quét tài liệu ngay',
+    btnPhotocopy: 'Photocopy 1 chạm',
+    btnCopyEscl: 'Chép eSCL',
+    scanPreviewTitle: 'Xem trước bản quét mới nhất',
+    btnDownload: 'Tải về',
+    btnPrintThis: 'In bản này',
+    noScanPreview: 'Đặt tài liệu lên mặt kính rồi bấm Quét tài liệu ngay.',
+    savedScansTitle: 'Kho bản quét gần đây',
+    noSavedScans: 'Chưa có bản quét nào được lưu.',
+    addHeading: 'Thêm máy in USB / Mạng thủ công',
+    addSub: 'Máy in USB sẽ tự động cài đặt nhờ Plug & Play. Dùng trang này nếu bạn muốn thêm máy in mạng hoặc chọn thủ công một driver PPD cụ thể.',
+    btnScanDevices: 'Quét thiết bị',
+    step1Devices: '1. Thiết bị phát hiện được',
+    clickScanDevices: 'Bấm Quét thiết bị để tìm máy in USB và máy in mạng LAN.',
+    step2Config: '2. Cấu hình hàng đợi & Driver',
+    lblQueueName: 'Tên máy in (hiển thị trên AirPrint / LAN, không dấu)',
+    lblUri: 'Địa chỉ thiết bị (Device URI)',
+    lblDriverSearch: 'Tìm kiếm Driver (PPD)',
+    phDriverSearch: 'VD: LBP2900, P1102, brlaser, Gutenprint, raw…',
+    btnSearch: 'Tìm',
+    lblSelectDriver: 'Chọn Driver áp dụng',
+    lblDesc: 'Mô tả hiển thị',
+    lblLoc: 'Vị trí (tùy chọn)',
+    chkDefault: 'Đặt làm máy in mặc định',
+    btnCreatePrinter: 'Thêm máy in & Chia sẻ AirPrint',
+    cardHeading: 'Ghép 2 mặt thẻ CCCD / CMND lên tờ A4',
+    cardSub: 'Xử lý trực tiếp trên trình duyệt — tự căn đúng kích thước chuẩn ID-1 (85.6 × 54 mm) trên khổ A4 và bấm in 1 chạm.',
+    lblCardFront: 'Ảnh mặt trước',
+    lblCardBack: 'Ảnh mặt sau',
+    chkCardBorder: 'Kẻ viền mảnh quanh thẻ để dễ cắt',
+    btnPrintCard: 'In trang ghép ngay',
+    btnDownloadCard: 'Tải ảnh A4',
+    sysHeading: 'Hệ thống, Tự nhận USB & Cầu nối OTG',
+    sysSub: 'Theo dõi phần cứng, bật/tắt tự động nhận máy in USB (Plug & Play), danh sách USB và cầu nối USB Gadget cắm trực tiếp PC.',
+    btnRestartCups: 'Khởi động lại CUPS & AirPrint',
+    btnLoadLogs: 'Đọc nhật ký',
+    sysHwTitle: 'Thông số phần cứng & Dịch vụ',
+    gadgetTitle: 'Cầu nối USB Printer Gadget (Vừa Wi-Fi vừa USB PC)',
+    gadgetDesc: 'Trên các board có cổng USB OTG hỗ trợ Device (/sys/class/udc/*), bật cầu nối này sẽ biến cổng OTG thành máy in USB ảo cắm thẳng sang PC — đi chung hàng đợi CUPS với AirPrint Wi-Fi.',
+    btnGadgetStart: 'Bật cầu nối USB Gadget',
+    btnGadgetStop: 'Tắt cầu nối',
+    usbListTitle: 'Thiết bị USB đang cắm (lsusb)',
+    logsTitle: 'Nhật ký dịch vụ gần nhất',
+    logsPlaceholder: 'Bấm "Đọc nhật ký" để xem log của CUPS, Avahi và AirPrint Linux Server.',
+    lblVersion: 'Phiên bản',
+    footerTag: 'CUPS + Avahi AirPrint + SANE/eSCL AirScan · Đa nền tảng Linux',
+    copiedOk: 'Đã sao chép',
+    copiedFail: 'Trình duyệt chặn tự sao chép trên HTTP — hãy bôi đen và chép thủ công',
+    stReady: 'Sẵn sàng',
+    stPrinting: 'Đang in',
+    stStopped: 'Tạm dừng',
+    badgeDefault: 'Mặc định',
+    btnCopyIpp: 'Chép IPP',
+    btnTestPage: 'In trang thử',
+    btnSetDefault: 'Đặt mặc định',
+    btnEnable: 'Kích hoạt lại',
+    btnPause: 'Tạm dừng',
+    btnClear: 'Xóa hàng đợi',
+    btnDelete: 'Xóa',
+    btnCancel: 'Hủy',
+    btnSelect: 'Chọn',
+    jobActive: 'Đang xử lý',
+    jobDone: 'Hoàn tất',
+    noPrinterOpt: 'Chưa có máy in',
+    noScannerOpt: 'Chưa phát hiện máy scan SANE nào',
+    saneMissingOpt: 'Chưa cài SANE (scanimage)',
+    scanningBusy: 'Đang quét tài liệu… vui lòng đợi',
+    photocopyBusy: 'Đang quét và gửi lệnh in Photocopy…',
+    scanDone: 'Đã quét xong tài liệu',
+    photocopyDone: 'Đã gửi bản Photocopy tới máy in',
+    autoPnpAdded: 'Đã tự động thêm máy in USB: ',
+    autoPnpNone: 'Không thấy máy in USB mới nào (tất cả đã cài sẵn hoặc chưa cắm cáp).',
+    autoAddOn: 'Tự nhận USB: ĐANG BẬT (Bấm để tắt)',
+    autoAddOff: 'Tự nhận USB: ĐANG TẮT (Bấm để bật)',
+    confirmDeletePrinter: 'Xóa máy in "{name}" khỏi CUPS?',
+    confirmDeleteScan: 'Xóa bản quét "{name}"?',
+    pickFileFirst: 'Hãy chọn hoặc kéo thả tệp PDF/ảnh trước',
+    pickCardFirst: 'Hãy chọn ít nhất 1 ảnh thẻ trước',
+    cardFrontPh: 'Mặt trước (85.6 × 54 mm)',
+    cardBackPh: 'Mặt sau (85.6 × 54 mm)',
+    selectedFile: 'Đã chọn: {name} ({kb} KB)',
+    scanningDevices: 'Đang quét cổng USB và mạng LAN…',
+    noDiscovered: 'Chưa thấy máy in nào. Kiểm tra cáp USB và nguồn rồi bấm Quét thiết bị.',
+    noUsb: '(Chưa phát hiện thiết bị USB ngoài nào)',
+    printStation: 'Trạm in',
+    freeDisk: 'Trống',
+    kvBoard: 'Board / Kiến trúc',
+    kvOs: 'Hệ điều hành / Kernel',
+    kvWeb: 'Web Console / AirScan',
+    kvCups: 'CUPS Admin / IPP',
+    kvMem: 'RAM / Ổ đĩa trống',
+    kvTemp: 'Nhiệt độ CPU',
+    kvNoSensor: 'Không có cảm biến',
+    kvServices: 'CUPS / Avahi / SANE',
+    kvAutoPnp: 'Tự nhận USB (Plug & Play)',
+    kvEnabled: 'Đang bật',
+    kvDisabled: 'Đang tắt',
+    kvUdc: 'USB OTG (UDC)',
+    kvNoUdc: 'Không phát hiện UDC trên board này',
+    kvGdev: 'Thiết bị /dev/g_printer0',
+    kvGready: 'Đã sẵn sàng (đang chạy)',
+    kvGoff: 'Chưa kích hoạt',
+    kvGsvc: 'Dịch vụ airprint-usb-gadget',
+    openPdf: 'Mở tệp PDF',
+  },
+};
+
+let lang = localStorage.getItem('airprint_lang') === 'vi' ? 'vi' : 'en';
 let state = { system: null, printers: [], jobs: [] };
+let scanners = [];
+let savedScans = [];
+let latestScan = null;
 let pickedFile = null;
 let cardFrontImg = null;
 let cardBackImg = null;
+
+function t(key, vars = null) {
+  let s = (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
+  if (vars) {
+    for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, String(v));
+  }
+  return s;
+}
+
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll('.lang-btn').forEach((b) => b.classList.toggle('on', b.dataset.lang === lang));
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
+    const k = el.dataset.i18n;
+    if (I18N[lang][k] != null) el.textContent = I18N[lang][k];
+  });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
+    const k = el.dataset.i18nPlaceholder;
+    if (I18N[lang][k] != null) el.placeholder = I18N[lang][k];
+  });
+  document.querySelectorAll('[data-i18n-title]').forEach((el) => {
+    const k = el.dataset.i18nTitle;
+    if (I18N[lang][k] != null) el.title = I18N[lang][k];
+  });
+  if (pickedFile) {
+    $('dzTitle').textContent = t('selectedFile', { name: pickedFile.name, kb: (pickedFile.size / 1024).toFixed(1) });
+  }
+  drawCardSheet();
+  renderState();
+  renderScanners();
+  renderScans();
+}
 
 function toast(msg, kind = '') {
   const el = document.createElement('div');
   el.className = `toast ${kind}`;
   el.textContent = msg;
   $('toasts').appendChild(el);
-  setTimeout(() => el.remove(), 3500);
+  setTimeout(() => el.remove(), 3800);
 }
 
 async function copyText(text) {
   let ok = false;
   if (window.isSecureContext && navigator.clipboard?.writeText) {
-    try {
-      await navigator.clipboard.writeText(text);
-      ok = true;
-    } catch { ok = false; }
+    try { await navigator.clipboard.writeText(text); ok = true; } catch { ok = false; }
   }
   if (!ok) {
     const ta = document.createElement('textarea');
@@ -34,12 +424,16 @@ async function copyText(text) {
     try { ok = document.execCommand('copy'); } catch { ok = false; }
     document.body.removeChild(ta);
   }
-  toast(ok ? 'Đã sao chép địa chỉ IPP' : 'Không sao chép tự động được, hãy bôi đen địa chỉ', ok ? 'ok' : 'err');
+  toast(ok ? t('copiedOk') : t('copiedFail'), ok ? 'ok' : 'err');
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
 function fmtUptime(s) {
   const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
-  return d ? `${d} ngày ${h}g ${m}p` : `${h}g ${m}p`;
+  return d ? `${d}d ${h}h ${m}m` : `${h}h ${m}m`;
 }
 
 function setPill(el, label, status) {
@@ -51,6 +445,7 @@ function switchTab(name) {
   document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
   document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.id === `tab-${name}`));
   if (name === 'add') void scanDevices();
+  if (name === 'scan') { void refreshScanners(false); void refreshScans(); }
 }
 
 async function api(path, opts = {}) {
@@ -66,110 +461,168 @@ function renderState() {
 
   const defPrinter = state.printers.find((p) => p.default) || state.printers[0];
   document.title = defPrinter
-    ? `${defPrinter.name} · AirPrint Linux`
-    : `${sys.hostname} · AirPrint Linux`;
+    ? `${defPrinter.name} · AirPrint Linux Server`
+    : `${sys.hostname} · AirPrint Linux Server`;
 
   $('brandSub').textContent = `${sys.board} · ${sys.ip}`;
   $('footVer').textContent = sys.version;
   $('cupsAdminLink').href = `http://${location.hostname}:631/`;
-  $('pageHeading').textContent = defPrinter ? defPrinter.name : `Trạm in ${sys.hostname}`;
+  $('pageHeading').textContent = defPrinter ? defPrinter.name : `${t('printStation')} ${sys.hostname}`;
   $('hostSubtitle').textContent = `${sys.os} · ${sys.arch} · IP ${sys.ip} · Uptime ${fmtUptime(sys.uptime_s)}`;
 
   setPill($('cupsPill'), 'CUPS', sys.services.cups);
   setPill($('avahiPill'), 'AirPrint', sys.services.avahi);
+  setPill($('sanePill'), sys.scan_busy ? 'Scanning' : 'SANE / eSCL', sys.sane_installed ? 'active' : 'inactive');
+  $('esclUrlCode').textContent = sys.escl_url || `http://${sys.ip}:${sys.port}/eSCL`;
 
   $('quickMetrics').innerHTML = [
     sys.temp_c != null ? `<span class="pill ${sys.temp_c > 75 ? 'warn' : 'ok'}">CPU ${sys.temp_c}°C</span>` : '',
     `<span class="pill">RAM ${sys.mem_used_mb}/${sys.mem_total_mb} MB</span>`,
-    `<span class="pill">Ổ trống ${sys.disk_free_gb} GB</span>`,
+    `<span class="pill">${esc(t('freeDisk'))} ${sys.disk_free_gb} GB</span>`,
+    `<span class="pill ${sys.auto_add ? 'ok' : 'warn'}">USB PnP: ${sys.auto_add ? 'ON' : 'OFF'}</span>`,
   ].join('');
 
-  // Printers grid & selects
   $('printerCount').textContent = String(state.printers.length);
-  const prevSel = $('selPrinter').value;
-  const prevCardSel = $('cardPrinter').value;
+  const selects = [$('selPrinter'), $('cardPrinter'), $('scanCopyPrinter')];
+  const prevVals = selects.map((s) => s.value);
   const optsHtml = state.printers.length
-    ? state.printers.map((p) => `<option value="${esc(p.name)}">${esc(p.name)}${p.default ? ' (Mặc định)' : ''}</option>`).join('')
-    : '<option value="">Chưa có máy in</option>';
-  $('selPrinter').innerHTML = optsHtml;
-  $('cardPrinter').innerHTML = optsHtml;
-  if (prevSel && state.printers.some((p) => p.name === prevSel)) $('selPrinter').value = prevSel;
-  else if (defPrinter) $('selPrinter').value = defPrinter.name;
-  if (prevCardSel && state.printers.some((p) => p.name === prevCardSel)) $('cardPrinter').value = prevCardSel;
-  else if (defPrinter) $('cardPrinter').value = defPrinter.name;
+    ? state.printers.map((p) => `<option value="${esc(p.name)}">${esc(p.name)}${p.default ? ` (${t('badgeDefault')})` : ''}</option>`).join('')
+    : `<option value="">${esc(t('noPrinterOpt'))}</option>`;
+  selects.forEach((sel, idx) => {
+    sel.innerHTML = optsHtml;
+    if (prevVals[idx] && state.printers.some((p) => p.name === prevVals[idx])) sel.value = prevVals[idx];
+    else if (defPrinter) sel.value = defPrinter.name;
+  });
 
   if (!state.printers.length) {
-    $('printerGrid').innerHTML = '<div class="empty">Chưa có máy in nào trong CUPS. Cắm máy in USB vào box rồi bấm <b>+ Thêm máy in USB</b>.</div>';
+    $('printerGrid').innerHTML = `<div class="empty">${esc(t('noPrinters'))}</div>`;
   } else {
     $('printerGrid').innerHTML = state.printers.map((p) => {
       const tone = p.state === 'processing' ? 'busy' : p.state === 'stopped' ? 'err' : 'ok';
-      const stLabel = p.state === 'processing' ? 'Đang in' : p.state === 'stopped' ? 'Tạm dừng' : 'Sẵn sàng';
+      const stLabel = p.state === 'processing' ? t('stPrinting') : p.state === 'stopped' ? t('stStopped') : t('stReady');
       return `
         <div class="p-card ${p.default ? 'default' : ''}">
           <div class="row">
             <div class="grow">
-              <div class="p-name">${esc(p.name)} ${p.default ? '<span class="pill ok">Mặc định</span>' : ''}</div>
+              <div class="p-name">${esc(p.name)} ${p.default ? `<span class="pill ok">${esc(t('badgeDefault'))}</span>` : ''}</div>
               <div class="muted small">${esc(p.description || p.location || 'CUPS Shared Printer')}</div>
             </div>
-            <span class="pill ${tone}"><span class="dot"></span>${stLabel}</span>
+            <span class="pill ${tone}"><span class="dot"></span>${esc(stLabel)}</span>
           </div>
           <div class="p-uri mono">${esc(p.uri || '—')}</div>
-          ${p.reason ? `<div class="small" style="color:var(--warn)">Cảnh báo: ${esc(p.reason)}</div>` : ''}
+          ${p.reason ? `<div class="small" style="color:var(--warn)">${esc(p.reason)}</div>` : ''}
           <div class="ipp-box">
             <code title="${esc(p.ipp_url)}">${esc(p.ipp_url)}</code>
-            <button class="btn" data-copy="${esc(p.ipp_url)}">Chép IPP</button>
+            <button class="btn" data-copy="${esc(p.ipp_url)}">${esc(t('btnCopyIpp'))}</button>
           </div>
           <div class="row">
-            <button class="btn primary" data-act="test" data-name="${esc(p.name)}">In trang thử</button>
-            ${!p.default ? `<button class="btn" data-act="default" data-name="${esc(p.name)}">Đặt mặc định</button>` : ''}
-            <button class="btn" data-act="${p.state === 'stopped' ? 'enable' : 'pause'}" data-name="${esc(p.name)}">${p.state === 'stopped' ? 'Kích hoạt lại' : 'Tạm dừng'}</button>
-            <button class="btn" data-act="clear" data-name="${esc(p.name)}">Xóa hàng đợi</button>
-            <button class="btn danger" data-act="delete" data-name="${esc(p.name)}">Xóa</button>
+            <button class="btn primary" data-act="test" data-name="${esc(p.name)}">${esc(t('btnTestPage'))}</button>
+            ${!p.default ? `<button class="btn" data-act="default" data-name="${esc(p.name)}">${esc(t('btnSetDefault'))}</button>` : ''}
+            <button class="btn" data-act="${p.state === 'stopped' ? 'enable' : 'pause'}" data-name="${esc(p.name)}">${esc(p.state === 'stopped' ? t('btnEnable') : t('btnPause'))}</button>
+            <button class="btn" data-act="clear" data-name="${esc(p.name)}">${esc(t('btnClear'))}</button>
+            <button class="btn danger" data-act="delete" data-name="${esc(p.name)}">${esc(t('btnDelete'))}</button>
           </div>
         </div>
       `;
     }).join('');
   }
 
-  // Jobs list
   if (!state.jobs.length) {
-    $('jobsList').innerHTML = '<div class="empty">Chưa có lệnh in nào trong hàng đợi.</div>';
+    $('jobsList').innerHTML = `<div class="empty">${esc(t('noJobs'))}</div>`;
   } else {
     $('jobsList').innerHTML = state.jobs.map((j) => `
       <div class="job-row">
         <div class="grow">
-          <div><b>${esc(j.id)}</b> · <span class="pill ${j.state === 'active' ? 'busy' : 'ok'}">${j.state === 'active' ? 'Đang xử lý' : 'Hoàn tất'}</span></div>
+          <div><b>${esc(j.id)}</b> · <span class="pill ${j.state === 'active' ? 'busy' : 'ok'}">${esc(j.state === 'active' ? t('jobActive') : t('jobDone'))}</span></div>
           <div class="muted small">${esc(j.user)} · ${esc(j.size)} B · ${esc(j.time)}</div>
         </div>
-        ${j.state === 'active' ? `<button class="btn danger" data-cancel="${esc(j.id)}">Hủy</button>` : ''}
+        ${j.state === 'active' ? `<button class="btn danger" data-cancel="${esc(j.id)}">${esc(t('btnCancel'))}</button>` : ''}
       </div>
     `).join('');
   }
 
-  // System details
   $('sysDetails').innerHTML = [
-    ['Board / Kiến trúc', `${sys.board} (${sys.arch}, ${sys.cpus} nhân)`],
-    ['Hệ điều hành', `${sys.os} · Kernel ${sys.kernel}`],
-    ['Địa chỉ LAN / Web', `http://${sys.ip}:${sys.port}`],
-    ['CUPS Admin / IPP', `http://${sys.ip}:631`],
-    ['RAM / Ổ đĩa trống', `${sys.mem_used_mb} / ${sys.mem_total_mb} MB · Trống ${sys.disk_free_gb}/${sys.disk_total_gb} GB`],
-    ['Nhiệt độ CPU', sys.temp_c != null ? `${sys.temp_c} °C` : 'Không có cảm biến'],
-    ['Dịch vụ CUPS / Avahi', `${sys.services.cups} / ${sys.services.avahi}`],
+    [t('kvBoard'), `${sys.board} (${sys.arch}, ${sys.cpus} CPU)`],
+    [t('kvOs'), `${sys.os} · ${sys.kernel}`],
+    [t('kvWeb'), `http://${sys.ip}:${sys.port} (/eSCL)`],
+    [t('kvCups'), `http://${sys.ip}:631`],
+    [t('kvMem'), `${sys.mem_used_mb} / ${sys.mem_total_mb} MB · ${sys.disk_free_gb}/${sys.disk_total_gb} GB`],
+    [t('kvTemp'), sys.temp_c != null ? `${sys.temp_c} °C` : t('kvNoSensor')],
+    [t('kvServices'), `${sys.services.cups} / ${sys.services.avahi} / ${sys.sane_installed ? 'ready' : 'missing'}`],
+    [t('kvAutoPnp'), sys.auto_add ? t('kvEnabled') : t('kvDisabled')],
   ].map(([k, v]) => `<div class="kv"><span class="muted">${esc(k)}</span><b class="mono">${esc(v)}</b></div>`).join('');
+
+  $('btnToggleAutoAdd').textContent = sys.auto_add ? t('autoAddOn') : t('autoAddOff');
 
   $('gadgetInfo').innerHTML = [
-    ['Bộ điều khiển USB OTG (UDC)', sys.udc.length ? sys.udc.join(', ') : 'Không phát hiện UDC trên board này'],
-    ['Thiết bị /dev/g_printer0', sys.gadget_ready ? 'Đã sẵn sàng (đang chạy)' : 'Chưa kích hoạt'],
-    ['Dịch vụ airprint-usb-gadget', sys.services.usb_gadget],
+    [t('kvUdc'), sys.udc.length ? sys.udc.join(', ') : t('kvNoUdc')],
+    [t('kvGdev'), sys.gadget_ready ? t('kvGready') : t('kvGoff')],
+    [t('kvGsvc'), sys.services.usb_gadget],
   ].map(([k, v]) => `<div class="kv"><span class="muted">${esc(k)}</span><b class="mono">${esc(v)}</b></div>`).join('');
 
-  $('usbList').textContent = sys.usb_devices.length
-    ? sys.usb_devices.join('\n')
-    : '(Chưa phát hiện thiết bị USB ngoài nào đang cắm)';
+  $('usbList').textContent = sys.usb_devices.length ? sys.usb_devices.join('\n') : t('noUsb');
 }
 
-function esc(s) {
-  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function renderScanners() {
+  const sel = $('selScanner');
+  if (!sel) return;
+  const prev = sel.value;
+  if (!state.system?.sane_installed) {
+    sel.innerHTML = `<option value="">${esc(t('saneMissingOpt'))}</option>`;
+    return;
+  }
+  if (!scanners.length) {
+    sel.innerHTML = `<option value="">${esc(t('noScannerOpt'))}</option>`;
+    return;
+  }
+  sel.innerHTML = scanners.map((s) => `<option value="${esc(s.device)}">${esc(s.label)} [${esc(s.device)}]</option>`).join('');
+  if (prev && scanners.some((s) => s.device === prev)) sel.value = prev;
+}
+
+function renderScanPreview(scan) {
+  latestScan = scan;
+  const box = $('scanPreviewBox');
+  const actions = $('scanPreviewActions');
+  if (!scan) {
+    actions.style.display = 'none';
+    box.innerHTML = `<div class="empty">${esc(t('noScanPreview'))}</div>`;
+    return;
+  }
+  actions.style.display = 'flex';
+  $('btnScanDl').href = `${scan.url}?download=1`;
+  $('btnScanDl').download = scan.filename;
+  if (scan.format === 'pdf') {
+    box.innerHTML = `<div class="empty"><p><b>${esc(scan.filename)}</b> (${(scan.size / 1024).toFixed(1)} KB)</p><a class="btn primary" href="${esc(scan.url)}" target="_blank" rel="noopener">${esc(t('openPdf'))}</a></div>`;
+  } else {
+    box.innerHTML = `<img src="${esc(scan.url)}?t=${Date.now()}" alt="${esc(scan.filename)}" class="scan-preview-img" />`;
+  }
+}
+
+function renderScans() {
+  $('scansCount').textContent = String(savedScans.length);
+  const gal = $('scansGallery');
+  if (!savedScans.length) {
+    gal.innerHTML = `<div class="empty">${esc(t('noSavedScans'))}</div>`;
+    return;
+  }
+  gal.innerHTML = savedScans.map((s) => `
+    <div class="scan-card">
+      <div class="scan-thumb" data-open-scan="${esc(s.filename)}">
+        ${s.format === 'pdf'
+          ? `<div class="pdf-badge mono">PDF</div>`
+          : `<img src="${esc(s.url)}" alt="${esc(s.filename)}" loading="lazy" />`}
+      </div>
+      <div class="scan-meta">
+        <div class="mono small ellipsis" title="${esc(s.filename)}">${esc(s.filename)}</div>
+        <div class="muted small">${(s.size / 1024).toFixed(1)} KB · ${esc(s.time)}</div>
+      </div>
+      <div class="row">
+        <a class="btn" href="${esc(s.url)}?download=1" download="${esc(s.filename)}">${esc(t('btnDownload'))}</a>
+        <button class="btn primary" data-print-scan="${esc(s.filename)}">${esc(t('btnPrintThis'))}</button>
+        <button class="btn danger" data-del-scan="${esc(s.filename)}">${esc(t('btnDelete'))}</button>
+      </div>
+    </div>
+  `).join('');
 }
 
 async function refresh() {
@@ -177,16 +630,52 @@ async function refresh() {
     state = await api('/api/state');
     renderState();
   } catch (e) {
-    toast(`Mất kết nối tới máy chủ: ${e.message}`, 'err');
+    toast(e.message, 'err');
+  }
+}
+
+async function refreshScanners(force = false) {
+  try {
+    const r = await api(`/api/scanners?refresh=${force ? '1' : '0'}`);
+    scanners = r.scanners || [];
+    if (state.system) state.system.sane_installed = r.sane_installed;
+    renderScanners();
+  } catch (e) {
+    toast(e.message, 'err');
+  }
+}
+
+async function refreshScans() {
+  try {
+    const r = await api('/api/scans');
+    savedScans = r.scans || [];
+    renderScans();
+    if (!latestScan && savedScans[0]) renderScanPreview(savedScans[0]);
+  } catch (e) {
+    toast(e.message, 'err');
+  }
+}
+
+async function triggerAutoPnp() {
+  try {
+    const r = await api('/api/printers/auto-add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    if (r.added && r.added.length) {
+      toast(t('autoPnpAdded') + r.added.map((x) => x.name).join(', '), 'ok');
+    } else {
+      toast(t('autoPnpNone'));
+    }
+    void refresh();
+  } catch (e) {
+    toast(e.message, 'err');
   }
 }
 
 async function scanDevices() {
-  $('discoveredList').innerHTML = '<div class="empty">Đang quét cổng USB và mạng LAN…</div>';
+  $('discoveredList').innerHTML = `<div class="empty">${esc(t('scanningDevices'))}</div>`;
   try {
     const { devices } = await api('/api/discover');
     if (!devices.length) {
-      $('discoveredList').innerHTML = '<div class="empty">Chưa thấy máy in nào. Hãy kiểm tra cáp USB và nguồn máy in rồi bấm Quét lại.</div>';
+      $('discoveredList').innerHTML = `<div class="empty">${esc(t('noDiscovered'))}</div>`;
       await loadDrivers('');
       return;
     }
@@ -196,7 +685,7 @@ async function scanDevices() {
           <div><b>${esc(d.make_model || d.info || 'USB Printer')}</b></div>
           <div class="p-uri mono">${esc(d.uri)}</div>
         </div>
-        <span class="btn">Chọn</span>
+        <span class="btn">${esc(t('btnSelect'))}</span>
       </div>
     `).join('');
     $('discoveredList').querySelectorAll('.dev-row').forEach((row) => {
@@ -221,18 +710,17 @@ async function loadDrivers(q) {
     const { drivers } = await api(`/api/drivers?q=${encodeURIComponent(q)}`);
     $('addModel').innerHTML = drivers.map((d) => `<option value="${esc(d.model)}">${esc(d.desc)} [${esc(d.model)}]</option>`).join('');
   } catch (e) {
-    toast(`Không đọc được danh sách driver: ${e.message}`, 'err');
+    toast(e.message, 'err');
   }
 }
 
-// ID Card 2-sided composer (ID-1 85.6 x 54 mm centered on A4 @ 150 dpi canvas -> scaled cleanly)
 function drawCardSheet() {
   const c = $('cardCanvas');
+  if (!c) return;
   const ctx = c.getContext('2d');
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, c.width, c.height);
 
-  // A4 = 210 x 297 mm -> card 85.6 x 54 mm
   const pxPerMm = c.width / 210;
   const cw = Math.round(85.6 * pxPerMm);
   const ch = Math.round(54.0 * pxPerMm);
@@ -241,7 +729,7 @@ function drawCardSheet() {
   const y2 = Math.round(115 * pxPerMm);
   const showBorder = $('cardBorder').checked;
 
-  for (const [img, y, label] of [[cardFrontImg, y1, 'Mặt trước (85.6 × 54 mm)'], [cardBackImg, y2, 'Mặt sau (85.6 × 54 mm)']]) {
+  for (const [img, y, label] of [[cardFrontImg, y1, t('cardFrontPh')], [cardBackImg, y2, t('cardBackPh')]]) {
     if (img) {
       ctx.drawImage(img, x, y, cw, ch);
     } else {
@@ -269,14 +757,135 @@ function loadCardImage(file, setter) {
 
 // Event bindings
 $('brandReload').onclick = (e) => { e.preventDefault(); location.reload(); };
+$('langSwitch').onclick = (e) => {
+  const b = e.target.closest('.lang-btn');
+  if (!b) return;
+  lang = b.dataset.lang === 'vi' ? 'vi' : 'en';
+  localStorage.setItem('airprint_lang', lang);
+  applyLang();
+};
 $('navTabs').onclick = (e) => {
   const btn = e.target.closest('.tab');
   if (btn) switchTab(btn.dataset.tab);
 };
 $('btnRefresh').onclick = () => void refresh();
 $('btnGoAdd').onclick = () => switchTab('add');
+$('btnAutoPnp').onclick = () => void triggerAutoPnp();
+$('btnAutoPnp2').onclick = () => void triggerAutoPnp();
+$('btnRunAutoAddSys').onclick = () => void triggerAutoPnp();
 $('btnScanDevices').onclick = () => void scanDevices();
 $('btnSearchDriver').onclick = () => void loadDrivers($('driverQuery').value);
+$('btnRefreshScanners').onclick = () => void refreshScanners(true);
+$('btnRefreshScans').onclick = () => void refreshScans();
+$('btnCopyEscl').onclick = () => void copyText($('esclUrlCode').textContent);
+
+$('btnStartScan').onclick = async () => {
+  $('btnStartScan').disabled = true;
+  $('btnPhotocopy').disabled = true;
+  toast(t('scanningBusy'));
+  try {
+    const r = await api('/api/scan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        device: $('selScanner').value,
+        dpi: Number($('scanDpi').value),
+        mode: $('scanMode').value,
+        paper: $('scanPaper').value,
+        source: $('scanSource').value,
+        format: $('scanFormat').value,
+      }),
+    });
+    renderScanPreview(r.scan);
+    toast(t('scanDone'), 'ok');
+    void refreshScans();
+  } catch (err) {
+    toast(err.message, 'err');
+  } finally {
+    $('btnStartScan').disabled = false;
+    $('btnPhotocopy').disabled = false;
+  }
+};
+
+$('btnPhotocopy').onclick = async () => {
+  if (!$('scanCopyPrinter').value) return toast(t('noPrinterOpt'), 'err');
+  $('btnStartScan').disabled = true;
+  $('btnPhotocopy').disabled = true;
+  toast(t('photocopyBusy'));
+  try {
+    const r = await api('/api/photocopy', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        device: $('selScanner').value,
+        printer: $('scanCopyPrinter').value,
+        dpi: Number($('scanDpi').value),
+        mode: $('scanMode').value,
+        paper: $('scanPaper').value,
+        source: $('scanSource').value,
+        copies: Number($('scanCopies').value) || 1,
+      }),
+    });
+    if (r.scan) renderScanPreview(r.scan);
+    toast(t('photocopyDone'), 'ok');
+    void refreshScans();
+    void refresh();
+  } catch (err) {
+    toast(err.message, 'err');
+  } finally {
+    $('btnStartScan').disabled = false;
+    $('btnPhotocopy').disabled = false;
+  }
+};
+
+$('btnScanPrintLatest').onclick = async () => {
+  if (!latestScan) return;
+  try {
+    await api('/api/scans/print', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ filename: latestScan.filename, printer: $('scanCopyPrinter').value, copies: Number($('scanCopies').value) || 1 }),
+    });
+    toast(t('photocopyDone'), 'ok');
+    void refresh();
+  } catch (err) { toast(err.message, 'err'); }
+};
+
+$('scansGallery').onclick = async (e) => {
+  const pr = e.target.closest('[data-print-scan]');
+  if (pr) {
+    try {
+      await api('/api/scans/print', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ filename: pr.dataset.printScan, printer: $('scanCopyPrinter').value, copies: 1 }),
+      });
+      toast(t('photocopyDone'), 'ok');
+      void refresh();
+    } catch (err) { toast(err.message, 'err'); }
+    return;
+  }
+  const dl = e.target.closest('[data-del-scan]');
+  if (dl) {
+    const fn = dl.dataset.delScan;
+    if (!confirm(t('confirmDeleteScan', { name: fn }))) return;
+    try {
+      await api('/api/scans/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ filename: fn }),
+      });
+      if (latestScan?.filename === fn) renderScanPreview(null);
+      void refreshScans();
+    } catch (err) { toast(err.message, 'err'); }
+    return;
+  }
+  const op = e.target.closest('[data-open-scan]');
+  if (op) {
+    const found = savedScans.find((x) => x.filename === op.dataset.openScan);
+    if (found) renderScanPreview(found);
+  }
+};
 
 $('printerGrid').onclick = async (e) => {
   const cp = e.target.closest('[data-copy]');
@@ -284,18 +893,16 @@ $('printerGrid').onclick = async (e) => {
   const btn = e.target.closest('[data-act]');
   if (!btn) return;
   const { act, name } = btn.dataset;
-  if (act === 'delete' && !confirm(`Xóa máy in "${name}" khỏi CUPS?`)) return;
+  if (act === 'delete' && !confirm(t('confirmDeletePrinter', { name }))) return;
   try {
     await api('/api/printers/action', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name, action: act }),
     });
-    toast(`Đã thực hiện "${act}" cho ${name}`, 'ok');
+    toast(`${act}: ${name}`, 'ok');
     void refresh();
-  } catch (err) {
-    toast(err.message, 'err');
-  }
+  } catch (err) { toast(err.message, 'err'); }
 };
 
 $('jobsList').onclick = async (e) => {
@@ -307,11 +914,9 @@ $('jobsList').onclick = async (e) => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: btn.dataset.cancel }),
     });
-    toast(`Đã hủy lệnh ${btn.dataset.cancel}`, 'ok');
+    toast(`Canceled ${btn.dataset.cancel}`, 'ok');
     void refresh();
-  } catch (err) {
-    toast(err.message, 'err');
-  }
+  } catch (err) { toast(err.message, 'err'); }
 };
 
 const dz = $('dropzone');
@@ -323,20 +928,20 @@ dz.ondrop = (e) => {
   dz.classList.remove('drag');
   if (e.dataTransfer?.files?.[0]) {
     pickedFile = e.dataTransfer.files[0];
-    $('dzTitle').textContent = `Đã chọn: ${pickedFile.name} (${(pickedFile.size / 1024).toFixed(1)} KB)`;
+    $('dzTitle').textContent = t('selectedFile', { name: pickedFile.name, kb: (pickedFile.size / 1024).toFixed(1) });
   }
 };
 $('fileInput').onchange = (e) => {
   if (e.target.files?.[0]) {
     pickedFile = e.target.files[0];
-    $('dzTitle').textContent = `Đã chọn: ${pickedFile.name} (${(pickedFile.size / 1024).toFixed(1)} KB)`;
+    $('dzTitle').textContent = t('selectedFile', { name: pickedFile.name, kb: (pickedFile.size / 1024).toFixed(1) });
   }
 };
 
 $('printForm').onsubmit = async (e) => {
   e.preventDefault();
-  if (!pickedFile) return toast('Hãy chọn hoặc kéo thả tệp PDF/ảnh trước', 'err');
-  if (!$('selPrinter').value) return toast('Chưa có máy in nào được chọn', 'err');
+  if (!pickedFile) return toast(t('pickFileFirst'), 'err');
+  if (!$('selPrinter').value) return toast(t('noPrinterOpt'), 'err');
   const fd = new FormData(e.target);
   fd.set('file', pickedFile, pickedFile.name);
   fd.set('fit', e.target.fit.checked ? '1' : '0');
@@ -344,13 +949,10 @@ $('printForm').onsubmit = async (e) => {
   $('btnPrintSubmit').disabled = true;
   try {
     const r = await api('/api/print', { method: 'POST', body: fd });
-    toast(r.message || 'Đã gửi lệnh in', 'ok');
+    toast(r.message || 'Print job sent', 'ok');
     void refresh();
-  } catch (err) {
-    toast(err.message, 'err');
-  } finally {
-    $('btnPrintSubmit').disabled = false;
-  }
+  } catch (err) { toast(err.message, 'err'); }
+  finally { $('btnPrintSubmit').disabled = false; }
 };
 
 $('addPrinterForm').onsubmit = async (e) => {
@@ -371,9 +973,7 @@ $('addPrinterForm').onsubmit = async (e) => {
     toast(r.message, 'ok');
     switchTab('print');
     void refresh();
-  } catch (err) {
-    toast(err.message, 'err');
-  }
+  } catch (err) { toast(err.message, 'err'); }
 };
 
 $('cardFront').onchange = (e) => loadCardImage(e.target.files?.[0], (im) => (cardFrontImg = im));
@@ -382,48 +982,53 @@ $('cardBorder').onchange = () => drawCardSheet();
 $('btnDownloadCard').onclick = () => {
   const a = document.createElement('a');
   a.href = $('cardCanvas').toDataURL('image/png');
-  a.download = 'CCCD-2-mat-A4.png';
+  a.download = 'ID-Card-2-Sided-A4.png';
   a.click();
 };
 $('btnPrintCard').onclick = () => {
-  if (!cardFrontImg && !cardBackImg) return toast('Hãy chọn ít nhất 1 ảnh thẻ trước', 'err');
-  if (!$('cardPrinter').value) return toast('Chưa có máy in nào trong CUPS', 'err');
+  if (!cardFrontImg && !cardBackImg) return toast(t('pickCardFirst'), 'err');
+  if (!$('cardPrinter').value) return toast(t('noPrinterOpt'), 'err');
   $('cardCanvas').toBlob(async (blob) => {
     const fd = new FormData();
-    fd.set('file', blob, 'CCCD-2-mat-A4.png');
+    fd.set('file', blob, 'ID-Card-2-Sided-A4.png');
     fd.set('printer', $('cardPrinter').value);
     fd.set('media', 'A4');
     fd.set('fit', '1');
     fd.set('color', 'mono');
     try {
       await api('/api/print', { method: 'POST', body: fd });
-      toast('Đã gửi trang ghép CCCD tới máy in', 'ok');
+      toast('ID Card sheet sent to printer', 'ok');
       switchTab('print');
       void refresh();
-    } catch (err) {
-      toast(err.message, 'err');
-    }
+    } catch (err) { toast(err.message, 'err'); }
   }, 'image/png');
 };
 
+$('btnToggleAutoAdd').onclick = async () => {
+  const act = state.system?.auto_add ? 'auto_add_off' : 'auto_add_on';
+  try {
+    await api('/api/system/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: act }) });
+    void refresh();
+  } catch (err) { toast(err.message, 'err'); }
+};
 $('btnRestartCups').onclick = async () => {
   try {
     await api('/api/system/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'restart_cups' }) });
-    toast('Đã khởi động lại CUPS & Avahi', 'ok');
+    toast('CUPS & Avahi restarted', 'ok');
     void refresh();
   } catch (err) { toast(err.message, 'err'); }
 };
 $('btnGadgetStart').onclick = async () => {
   try {
     await api('/api/system/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'gadget_start' }) });
-    toast('Đã bật cầu nối USB Printer Gadget', 'ok');
+    toast('USB Gadget started', 'ok');
     void refresh();
   } catch (err) { toast(err.message, 'err'); }
 };
 $('btnGadgetStop').onclick = async () => {
   try {
     await api('/api/system/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'gadget_stop' }) });
-    toast('Đã tắt cầu nối USB Printer Gadget', 'ok');
+    toast('USB Gadget stopped', 'ok');
     void refresh();
   } catch (err) { toast(err.message, 'err'); }
 };
@@ -434,6 +1039,6 @@ $('btnLoadLogs').onclick = async () => {
   } catch (err) { toast(err.message, 'err'); }
 };
 
-drawCardSheet();
+applyLang();
 void refresh();
 setInterval(() => { if (!document.hidden) void refresh(); }, 5000);

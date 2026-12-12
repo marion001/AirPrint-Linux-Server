@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Auto-register newly plugged USB printers into CUPS & AirPrint (Plug & Play)
+ACTION=="add", SUBSYSTEM=="usbmisc", KERNEL=="lp*", RUN+="/usr/bin/systemd-run --no-block --collect /usr/bin/python3 /opt/airprint-linux/scripts/auto-add-usb-printer.py --delay 2"
+ACTION=="add", SUBSYSTEM=="usb", ATTR{bInterfaceClass}=="07", RUN+="/usr/bin/systemd-run --no-block --collect /usr/bin/python3 /opt/airprint-linux/scripts/auto-add-usb-printer.py --delay 3"

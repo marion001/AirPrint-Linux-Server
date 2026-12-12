@@ -4,11 +4,12 @@
 
 Biến mọi bo mạch **Armbian** (TV Box Amlogic S905W/S905X/S905X3, Rockchip RK3318/RK3566, Allwinner H3/H6, Orange Pi, NanoPi, Banana Pi...), **Raspberry Pi**, hoặc máy tính **Debian / Ubuntu** (`arm64`, `armhf`, `amd64`) thành **Trạm in không dây đa máy in AirPrint / IPP** hoàn chỉnh.
 
-Tích hợp trọn bộ **CUPS + Avahi AirPrint/mDNS**, **kho driver mã nguồn mở đa hãng** (Canon CAPT, HP `foo2zjs`/`hpijs`, Brother `brlaser`, Samsung/Xerox `SpliX`, Epson `ESC/P-R`, `Gutenprint`, Brother `P-Touch`/`QL`, `DYMO`, `IPP Everywhere`, `Raw Queue`), **giao diện Web `Obsidian Cyber Glass` tiếng Việt** siêu nhẹ trên cổng `:8088` và tùy chọn **cầu nối USB Printer Gadget (`g_printer`)** cho phép **vừa in không dây Wi-Fi/AirPrint vừa cắm cáp USB in trực tiếp từ PC**.
+Tích hợp trọn bộ **CUPS + Avahi AirPrint/mDNS**, **tự động nhận máy in USB Plug-and-Play (`udev`)**, **Quét tài liệu SANE + AirScan (`eSCL`) + Photocopy 1 chạm**, **kho driver mã nguồn mở đa hãng** (Canon CAPT, HP `foo2zjs`/`hpijs`, Brother `brlaser`, Samsung/Xerox `SpliX`, Epson `ESC/P-R`, `Gutenprint`, Brother `P-Touch`/`QL`, `DYMO`, `IPP Everywhere`, `Raw Queue`), **giao diện Web `Obsidian Cyber Glass` song ngữ Anh / Việt (mặc định tiếng Anh)** siêu nhẹ trên cổng `:8088` và tùy chọn **cầu nối USB Printer Gadget (`g_printer`)** cho phép **vừa in không dây Wi-Fi/AirPrint vừa cắm cáp USB in trực tiếp từ PC**.
 
 - **Phát triển & tùy biến:** [Vũ Tuyển](https://www.facebook.com/TWFyaW9uMDAx)
 - **Phiên bản:** `12/12/2026`
 - **Giấy phép:** GNU GPL-3.0-or-later ([LICENSE](LICENSE))
+- **Phiên bản vi điều khiển siêu gọn trên ESP32-S3 N16R8 (không cần Linux):** https://github.com/marion001/ESP32s3_N16R8-AirPrint
 
 ```text
   iOS / macOS / Windows / Android / Trình duyệt       Cáp USB trực tiếp từ PC (Tùy chọn)
@@ -32,8 +33,12 @@ Tích hợp trọn bộ **CUPS + Avahi AirPrint/mDNS**, **kho driver mã nguồn
 
 - **Đa nền tảng & siêu nhẹ (`Architecture: all`):** Backend viết hoàn toàn bằng **Python 3 thư viện chuẩn** (~15 MB RAM, không cần Node.js hay cài gói `pip`; tương thích hoàn toàn Python 3.10–3.13 kể cả Debian Trixie).
 - **Quản lý nhiều máy in USB cùng lúc:** Cắm đồng thời 2–4 máy in (hoặc mở rộng qua USB Hub có nguồn) vào chung một cục Armbian và chia sẻ AirPrint tất cả cùng lúc.
-- **1-Click Quét USB & Gợi ý đúng Driver PPD:** Tự động quét máy in cắm cổng USB / mạng (`lpinfo -v` / `lsusb`), chấm điểm và đưa driver phù hợp nhất (`captdriver`, `foo2zjs`, `brlaser`, `splix`, `gutenprint`, `everywhere`, `raw`) lên đầu danh sách.
-- **Giao diện Web `Obsidian Cyber Glass` trên cổng riêng `:8088`** *(không đụng `apache2:80`, `nginx:80` hay dịch vụ `:5000` đang chạy sẵn trên board)*:
+- **Tự động nhận máy in USB Plug-and-Play (`udev`):** Cắm cáp USB bất kỳ máy in nào vào board, luật `99-airprint-usb-autopnp.rules` + `auto-add-usb-printer.py` sẽ tự quét `lpinfo`, chấm điểm chọn đúng driver PPD chuẩn nhất (`captdriver`, `foo2zjs`, `brlaser`, `splix`, `gutenprint`, `ptouch`, `dymo`, `everywhere`, `raw`) rồi tự tạo hàng đợi CUPS + phát AirPrint ngay mà không cần thao tác tay (có thể bật/tắt bằng nút trên Web UI hoặc `AIRPRINT_AUTO_ADD=1/0`).
+- **Quét tài liệu không dây & Photocopy 1 chạm (SANE + AirScan eSCL):**
+  - Quét trực tiếp từ mọi máy scan / máy in đa năng USB & mạng được **SANE** hỗ trợ (`sane-utils` + `sane-airscan`) sang **JPEG, PNG hoặc PDF** ở `75 / 150 / 300 / 600 DPI` (Màu / Thang xám / Đen trắng, mặt kính hoặc khay ADF).
+  - **Photocopy 1 chạm:** quét xong tự động gửi thẳng ra máy in đích theo số bản chọn sẵn.
+  - **Tích hợp máy chủ AirScan (eSCL)** tại `http://<IP-Armbian>:8088/eSCL` và phát quảng bá Avahi `_uscan._tcp` để **macOS Image Capture, Windows Scan, Mopria/iOS** tự thấy và quét không dây.
+- **Giao diện Web `Obsidian Cyber Glass` song ngữ (`EN | VI`, mặc định Tiếng Anh) trên cổng riêng `:8088`** *(không đụng `apache2:80`, `nginx:80` hay dịch vụ `:5000`)*:
   - Kéo thả tệp **PDF, JPG, PNG, WebP, TXT** để in trực tiếp từ trình duyệt.
   - Tùy chỉnh đầy đủ: chọn máy in, số bản in, khổ giấy (`A4`, `A5`, `A6`, `B5`, `Letter`, `Legal`, Phong bì, Tem vận đơn `100×150 mm`, Bill nhiệt `80 mm` / `58 mm`), **in 2 mặt tự động hoặc thủ công (Tất cả / Trang lẻ / Trang chẵn / Đảo ngược)**, **ghép nhiều trang (N-up 1 / 2 / 4 / 6 / 9 trang/tờ)**, hướng giấy, màu/đen trắng.
   - **Ghép 2 mặt thẻ CCCD/CMND (`85.6 × 54 mm` chuẩn ID-1):** tải ảnh mặt trước & mặt sau, tự dàn đúng kích thước thật trên tờ A4 ngay trên trình duyệt rồi in 1 chạm.
@@ -142,22 +147,21 @@ docker compose down
 
 | Dịch vụ | Địa chỉ | Chức năng |
 |---|---|---|
-| **Web UI Obsidian** | `http://<IP-Armbian>:8088` | Quét & thêm máy in 1 chạm, kéo thả in nhanh, ghép thẻ CCCD, quản lý hàng đợi, xem tài nguyên & nhật ký |
+| **Web UI Obsidian (`EN \| VI`)** | `http://<IP-Armbian>:8088` | Quản lý máy in, Tự nhận USB, kéo thả in nhanh, **Quét tài liệu & Photocopy 1 chạm**, ghép CCCD, tài nguyên & log |
+| **AirScan (eSCL)** | `http://<IP-Armbian>:8088/eSCL` | Máy chủ quét không dây qua Avahi `_uscan._tcp` cho macOS Image Capture, Windows Scan & Mopria |
 | **CUPS Admin gốc** | `http://<IP-Armbian>:631` | Cấu hình nâng cao CUPS, đổi thông số mặc định PPD, quản trị hàng đợi gốc |
 
-### 2. Thêm máy in USB chỉ với 1 chạm
+### 2. Tự nhận máy in USB (Plug & Play) hoặc thêm thủ công
 
-1. Cắm cáp USB từ máy in vào cổng USB của Armbian / Raspberry Pi và bật nguồn máy in.
-2. Mở `http://<IP-Armbian>:8088` → bấm **Thêm máy in** → **Quét thiết bị**.
-3. Chọn máy in `usb://...` vừa hiện ra — hệ thống tự tìm trong kho PPD và đẩy driver chuẩn nhất (ví dụ `CanonLBP-2900-3000.ppd`, `HP-LaserJet_Pro_P1102.ppd`, `brlaser`) lên trên cùng.
-4. Đặt tên dễ nhớ (ví dụ `Canon_LBP2900` hoặc `HP_P1102`) rồi bấm **Tạo máy in** — máy in lập tức xuất hiện trên AirPrint và IPP.
+- **Tự động hoàn toàn (mặc định bật):** Chỉ cần cắm cáp USB máy in vào Armbian / Linux và bật nguồn — sau ~3 giây, `udev` tự gọi `auto-add-usb-printer.py` chọn đúng driver PPD tốt nhất (`CanonLBP-2900-3000.ppd`, `HP-LaserJet_Pro_P1102.ppd`, `brlaser`, `splix`...) và phát **AirPrint / IPP** ngay.
+- **Thêm thủ công / máy in mạng:** Mở `http://<IP-Armbian>:8088` (chọn `VI` ở góc phải thanh tiêu đề nếu muốn tiếng Việt) → bấm **Thêm máy in** → **Quét thiết bị** → chọn thiết bị và driver PPD mong muốn → bấm **Thêm máy in & Chia sẻ AirPrint**.
 
-### 3. In từ các thiết bị trong mạng
+### 3. In & Quét từ các thiết bị trong mạng
 
-- **iPhone / iPad / macOS (AirPrint):** Mở ảnh/PDF → **Chia sẻ → In** → tự thấy tên máy in qua Avahi mDNS.
+- **iPhone / iPad / macOS (AirPrint & AirScan):** Mở ảnh/PDF → **Chia sẻ → In** để in; mở **Image Capture / Printers & Scanners** trên macOS để quét không dây qua AirScan (`_uscan._tcp`).
 - **Android (Mopria / Dịch vụ in mặc định):** Cài đặt → Thiết bị đã kết nối → In → Dịch vụ in mặc định tự tìm thấy máy in trong cùng mạng Wi-Fi.
-- **Windows 10 / 11:** Bấm nút **Chép IPP** trên Web UI để sao chép `http://<IP-Armbian>:631/printers/<Ten_May_In>` → **Settings → Printers & scanners → Add manually → Select a shared printer by name** → dán đường dẫn IPP (dùng sẵn *Microsoft IPP Class Driver*).
-- **Trình duyệt web:** Kéo thả trực tiếp tệp PDF/ảnh lên `http://<IP-Armbian>:8088` (hỗ trợ ghép trang N-up, in 2 mặt lẻ/chẵn/đảo ngược và ghép CCCD 2 mặt).
+- **Windows 10 / 11:** Bấm nút **Chép IPP** (`Copy IPP`) trên Web UI để sao chép `http://<IP-Armbian>:631/printers/<Ten_May_In>` → **Settings → Printers & scanners → Add manually → Select a shared printer by name** → dán đường dẫn IPP (dùng sẵn *Microsoft IPP Class Driver*).
+- **Trình duyệt web (`EN | VI`):** Kéo thả trực tiếp tệp PDF/ảnh lên `http://<IP-Armbian>:8088` để in, hoặc mở tab **Quét & Photo** (`Scan & Copy`) để quét sang JPEG/PNG/PDF và bấm **Photocopy 1 chạm**.
 
 ### 4. Vừa in Wi-Fi vừa cắm USB trực tiếp sang PC (USB Printer Gadget)
 
@@ -184,6 +188,7 @@ Tệp cấu hình chung: `/etc/default/airprint-linux`
 AIRPRINT_HOST=0.0.0.0
 AIRPRINT_PORT=8088
 AIRPRINT_MAX_UPLOAD_MB=100
+AIRPRINT_AUTO_ADD=1
 AIRPRINT_GADGET_PRINTER=
 AIRPRINT_GADGET_RAW=0
 ```
@@ -298,10 +303,13 @@ AirPrint-Linux-Server/
 │   ├── usb_gadget_daemon.py         # Dịch vụ cầu nối /dev/g_printer0 → CUPS lp
 │   └── static/                      # Giao diện Obsidian Cyber Glass (index.html, style.css, app.js)
 ├── scripts/
-│   ├── configure-cups.sh            # Mở CUPS mạng LAN :631, chia sẻ AirPrint & Avahi
+│   ├── configure-cups.sh            # Mở CUPS mạng LAN :631, chia sẻ AirPrint & Avahi eSCL
+│   ├── auto-add-usb-printer.py      # Tự nhận USB Plug-and-Play & chọn PPD thông minh
 │   ├── install-captdriver.sh        # Tự biên dịch Canon CAPT (rastertocapt + PPD)
 │   ├── usb-gadget-bridge.sh         # Nạp & cấu hình module USB OTG g_printer
 │   └── build-deb.sh                 # Đóng gói tệp .deb Architecture: all vào dist/
+├── udev/
+│   └── 99-airprint-usb-autopnp.rules # Luật udev tự kích hoạt khi cắm cáp máy in USB
 ├── systemd/
 │   ├── airprint-webui.service       # Dịch vụ Web UI
 │   └── airprint-usb-gadget.service  # Dịch vụ cầu nối USB OTG (tùy chọn)
