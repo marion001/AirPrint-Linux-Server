@@ -5,9 +5,10 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RAW_VER="$(cat "${ROOT}/VERSION" | tr -d '\r\n')"
-# Convert DD/MM/YYYY -> YYYY.MM.DD for valid Debian package version
-if [[ "${RAW_VER}" =~ ^([0-9]{2})/([0-9]{2})/([0-9]{4})$ ]]; then
+# Convert DD/MM/YYYY[.-rev] -> YYYY.MM.DD[-rev] for valid Debian package version
+if [[ "${RAW_VER}" =~ ^([0-9]{2})/([0-9]{2})/([0-9]{4})([.-]([0-9]+))?$ ]]; then
   DEB_VER="${BASH_REMATCH[3]}.${BASH_REMATCH[2]}.${BASH_REMATCH[1]}"
+  [[ -n "${BASH_REMATCH[5]:-}" ]] && DEB_VER="${DEB_VER}-${BASH_REMATCH[5]}"
 else
   DEB_VER="1.0.0"
 fi
@@ -67,6 +68,7 @@ EOF
 cat >"${PKG}/DEBIAN/postinst" <<'EOF'
 #!/usr/bin/env bash
 set -e
+ln -sf /opt/airprint-linux/scripts/airprint-passwd.py /usr/local/bin/airprint-passwd
 bash /opt/airprint-linux/scripts/configure-cups.sh || true
 systemctl daemon-reload || true
 systemctl enable --now cups avahi-daemon airprint-webui || true

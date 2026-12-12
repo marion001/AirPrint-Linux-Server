@@ -43,8 +43,8 @@ def read_env_value(key: str, default: str = "") -> str:
 
 
 def parse_version(ver: str) -> tuple[int, int, int, int]:
-    """Parse DD/MM/YYYY[.rev] into sortable (YYYY, MM, DD, rev)."""
-    m = re.match(r"^\s*(\d{1,2})/(\d{1,2})/(\d{4})(?:\.(\d+))?\s*$", ver or "")
+    """Parse DD/MM/YYYY[.-rev] into sortable (YYYY, MM, DD, rev)."""
+    m = re.match(r"^\s*(\d{1,2})/(\d{1,2})/(\d{4})(?:[.-](\d+))?\s*$", ver or "")
     if m:
         dd, mm, yyyy, rev = int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4) or 0)
         return (yyyy, mm, dd, rev)

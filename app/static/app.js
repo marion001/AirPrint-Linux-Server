@@ -11,6 +11,8 @@ const I18N = {
     tabCard: 'ID Card',
     tabSystem: 'System & OTG',
     tabLogs: 'Logs',
+    tabSecurity: 'Password',
+    tabUpdate: 'Updates',
     logsHeading: 'Logs & Print Diagnostics',
     logsSub: 'Inspect live CUPS filter/CAPT/USB errors, service journals, and kernel USB events. Reset stuck USB printer buffers in one click.',
     btnResetUsb: 'Reset USB Printers',
@@ -173,6 +175,13 @@ const I18N = {
     jobCanceled: 'Canceled',
     jobAborted: 'Failed',
     jobUntitled: 'Untitled document',
+    jobPhoto: 'Photo',
+    jobTestPage: 'AirPrint Test Page',
+    fmtTestPage: 'Test Page',
+    fmtText: 'Text',
+    btnClearJobs: 'Clear All History',
+    confirmClearJobs: 'Clear all print job history (and cancel any queued jobs)?',
+    jobsCleared: 'Print job history cleared',
     noPrinterOpt: 'No printer configured',
     noScannerOpt: 'No SANE scanner detected',
     saneMissingOpt: 'SANE (scanimage) not installed',
@@ -261,6 +270,42 @@ const I18N = {
     al_offline_hint: 'Printer is currently offline or busy recovering — check the printer LED and paper tray.',
     al_job_error_title: 'Print Error',
     al_job_error_hint: 'Last print job reported an error — check the Logs tab or click Reset USB Printers.',
+    btnLogout: 'Sign Out',
+    authCardTitle: 'Web UI Login Security',
+    authCardDesc: 'Protect this Web UI with a password. AirPrint (:631) and AirScan (/eSCL) continue working normally for LAN devices.',
+    authProtected: 'Protected',
+    authOpen: 'Open LAN',
+    lblAuthPw: 'Password',
+    chkShowPw: 'Show password',
+    lblAuthCurPw: 'Current Password',
+    lblAuthNewPw: 'New Password (min 4 chars)',
+    lblAuthConfPw: 'Confirm Password',
+    btnAuthEnable: 'Enable Login Password',
+    btnAuthChange: 'Save New Password',
+    btnAuthDisable: 'Disable Login Password',
+    lblRecoveryCode: 'Recovery Code (Save this in case you forget your password)',
+    btnShow: 'Show',
+    btnHide: 'Hide',
+    btnCopy: 'Copy',
+    btnRegenCode: 'New Code',
+    authCliHint: 'Forgot password? View or reset directly via SSH terminal on Linux:',
+    authLoginSub: 'Sign in to manage printers & settings',
+    btnSignIn: 'Sign In',
+    btnForgotPw: 'Forgot password?',
+    forgotDesc: 'Enter your 12-character Recovery Code to set a new password right away, or view your forgotten password via SSH command line below.',
+    lblRecCodeInput: 'Recovery Code (e.g. ABCD-EFGH-2345)',
+    btnResetWithCode: 'Reset Password & Sign In',
+    forgotCliTitle: 'Or view / reset password via SSH command line:',
+    btnBackLogin: '← Back to Sign In',
+    errPwMismatch: 'New password and confirmation do not match',
+    errPwShort: 'Password must be at least 4 characters',
+    errCurPwReq: 'Please enter your current password',
+    authEnabledToast: 'Web UI login password enabled!',
+    authChangedToast: 'Password updated successfully!',
+    authDisabledToast: 'Web UI login password disabled',
+    authRecoveredToast: 'Password reset! Please save your new Recovery Code in System tab.',
+    authRegenToast: 'Generated new Recovery Code',
+    authLoggedOut: 'Signed out',
   },
   vi: {
     reloadTitle: 'Tải lại trang',
@@ -270,6 +315,8 @@ const I18N = {
     tabCard: 'Ghép CCCD',
     tabSystem: 'Hệ thống & OTG',
     tabLogs: 'Nhật ký (Logs)',
+    tabSecurity: 'Mật khẩu',
+    tabUpdate: 'Cập nhật',
     logsHeading: 'Nhật ký & Chẩn đoán lỗi in',
     logsSub: 'Xem trực tiếp lỗi bộ lọc CUPS / CAPT / USB, nhật ký dịch vụ hệ thống và sự kiện USB nhân Linux. Xả treo cổng USB máy in chỉ với 1 chạm.',
     btnResetUsb: 'Reset USB máy in',
@@ -431,6 +478,13 @@ const I18N = {
     jobCanceled: 'Đã hủy',
     jobAborted: 'Lỗi in',
     jobUntitled: 'Tài liệu không tên',
+    jobPhoto: 'Ảnh',
+    jobTestPage: 'Trang in thử AirPrint',
+    fmtTestPage: 'Trang thử',
+    fmtText: 'Văn bản',
+    btnClearJobs: 'Xóa toàn bộ lịch sử',
+    confirmClearJobs: 'Xóa toàn bộ lịch sử lệnh in (và hủy các lệnh đang chờ nếu có)?',
+    jobsCleared: 'Đã xóa toàn bộ lịch sử lệnh in',
     noPrinterOpt: 'Chưa có máy in',
     noScannerOpt: 'Chưa phát hiện máy scan SANE nào',
     saneMissingOpt: 'Chưa cài SANE (scanimage)',
@@ -519,6 +573,42 @@ const I18N = {
     al_offline_hint: 'Máy in đang ngoại tuyến hoặc chờ phục hồi — kiểm tra đèn báo và khay giấy trên máy in.',
     al_job_error_title: 'Lỗi lệnh in',
     al_job_error_hint: 'Lệnh in gần nhất gặp lỗi — mở tab Nhật ký (Logs) để xem chi tiết hoặc bấm Reset USB máy in.',
+    btnLogout: 'Đăng xuất',
+    authCardTitle: 'Bảo mật đăng nhập Web UI',
+    authCardDesc: 'Khóa giao diện quản trị Web UI bằng mật khẩu. In qua AirPrint (:631) và quét AirScan (/eSCL) trên mạng LAN vẫn hoạt động bình thường.',
+    authProtected: 'Đang bảo vệ',
+    authOpen: 'Mở (LAN)',
+    lblAuthPw: 'Mật khẩu',
+    chkShowPw: 'Hiện mật khẩu',
+    lblAuthCurPw: 'Mật khẩu hiện tại',
+    lblAuthNewPw: 'Mật khẩu mới (tối thiểu 4 ký tự)',
+    lblAuthConfPw: 'Nhập lại mật khẩu mới',
+    btnAuthEnable: 'Bật mật khẩu đăng nhập',
+    btnAuthChange: 'Đổi mật khẩu',
+    btnAuthDisable: 'Tắt mật khẩu đăng nhập',
+    lblRecoveryCode: 'Mã khôi phục (Lưu lại để đặt lại mật khẩu nếu quên)',
+    btnShow: 'Hiện',
+    btnHide: 'Ẩn',
+    btnCopy: 'Chép',
+    btnRegenCode: 'Tạo mã mới',
+    authCliHint: 'Quên mật khẩu? Có thể xem lại mật khẩu hoặc mở khóa trực tiếp qua dòng lệnh SSH trên Linux:',
+    authLoginSub: 'Đăng nhập để quản lý máy in và cấu hình',
+    btnSignIn: 'Đăng nhập',
+    btnForgotPw: 'Quên mật khẩu?',
+    forgotDesc: 'Nhập Mã khôi phục 12 ký tự để đặt lại mật khẩu mới ngay tại đây, hoặc xem lại mật khẩu đã quên bằng dòng lệnh SSH bên dưới.',
+    lblRecCodeInput: 'Mã khôi phục (VD: ABCD-EFGH-2345)',
+    btnResetWithCode: 'Đặt lại mật khẩu & Đăng nhập',
+    forgotCliTitle: 'Hoặc xem lại / đặt lại mật khẩu bằng dòng lệnh SSH:',
+    btnBackLogin: '← Quay lại đăng nhập',
+    errPwMismatch: 'Mật khẩu mới và mật khẩu nhập lại không khớp',
+    errPwShort: 'Mật khẩu phải có ít nhất 4 ký tự',
+    errCurPwReq: 'Vui lòng nhập mật khẩu hiện tại',
+    authEnabledToast: 'Đã bật bảo vệ mật khẩu Web UI!',
+    authChangedToast: 'Đã đổi mật khẩu thành công!',
+    authDisabledToast: 'Đã tắt mật khẩu đăng nhập Web UI',
+    authRecoveredToast: 'Đã đặt lại mật khẩu! Hãy lưu lại Mã khôi phục mới ở mục Hệ thống.',
+    authRegenToast: 'Đã tạo Mã khôi phục mới',
+    authLoggedOut: 'Đã đăng xuất',
   },
 };
 
@@ -568,6 +658,7 @@ function applyLang() {
   renderScanners();
   renderScans();
   renderUpdate();
+  renderAuthCard();
 }
 
 function toast(msg, kind = '') {
@@ -617,13 +708,18 @@ function switchTab(name) {
   document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.id === `tab-${name}`));
   if (name === 'add') void scanDevices();
   if (name === 'scan') { void refreshScanners(false); void refreshScans(); }
-  if (name === 'system') void loadUpdateStatus(false);
+  if (name === 'update') void loadUpdateStatus(false);
+  if (name === 'security') renderAuthCard();
   if (name === 'logs') void loadLogs();
 }
 
 async function api(path, opts = {}) {
   const r = await fetch(path, opts);
   const j = await r.json().catch(() => ({}));
+  if (r.status === 401 && j.auth_required) {
+    handleAuthLocked();
+    throw new Error(j.error || 'Authentication required');
+  }
   if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
   return j;
 }
@@ -706,6 +802,7 @@ function renderState() {
     }).join('');
   }
 
+  if ($('btnClearJobs')) $('btnClearJobs').disabled = !state.jobs.length;
   if (!state.jobs.length) {
     $('jobsList').innerHTML = `<div class="empty">${esc(t('noJobs'))}</div>`;
   } else {
@@ -716,16 +813,30 @@ function renderState() {
       if (n >= 1024) return `${(n / 1024).toFixed(1)} KB`;
       return `${n} B`;
     };
+    const localizeJobTitle = (title) => {
+      if (!title) return t('jobUntitled');
+      const low = title.trim().toLowerCase();
+      if (low === 'ảnh' || low === 'photo') return t('jobPhoto');
+      if (low === 'airprint test page' || low === 'test page') return t('jobTestPage');
+      return title;
+    };
+    const localizeJobFmt = (fmt) => {
+      if (!fmt) return '';
+      if (fmt === 'Test Page') return t('fmtTestPage');
+      if (fmt === 'Text') return t('fmtText');
+      return fmt;
+    };
     $('jobsList').innerHTML = state.jobs.map((j) => {
       const stCls = j.state === 'active' ? 'busy' : j.state === 'canceled' ? 'warn' : j.state === 'aborted' ? 'err' : 'ok';
       const stTxt = j.state === 'active' ? t('jobActive') : j.state === 'canceled' ? t('jobCanceled') : j.state === 'aborted' ? t('jobAborted') : t('jobDone');
-      const docName = j.title || t('jobUntitled');
+      const docName = localizeJobTitle(j.title);
+      const docFmt = localizeJobFmt(j.format);
       return `
       <div class="job-row">
         <div class="grow" style="min-width:0">
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
             <b style="word-break:break-word">📄 ${esc(docName)}</b>
-            ${j.format ? `<span class="pill">${esc(j.format)}</span>` : ''}
+            ${docFmt ? `<span class="pill">${esc(docFmt)}</span>` : ''}
             <span class="pill ${stCls}">${esc(stTxt)}</span>
           </div>
           <div class="muted small mono">${esc(j.id)} · ${esc(j.user)} · ${esc(fmtSize(j.size))} · ${esc(j.time)}</div>
@@ -1215,6 +1326,18 @@ $('printerGrid').onclick = async (e) => {
   } catch (err) { toast(err.message, 'err'); }
 };
 
+$('btnClearJobs').onclick = async () => {
+  if (!state.jobs.length) return;
+  if (!confirm(t('confirmClearJobs'))) return;
+  try {
+    await api('/api/jobs/clear-history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    toast(t('jobsCleared'), 'ok');
+    void refresh(true);
+  } catch (err) {
+    toast(err.message, 'err');
+  }
+};
+
 $('jobsList').onclick = async (e) => {
   const btn = e.target.closest('[data-cancel]');
   if (!btn) return;
@@ -1412,10 +1535,239 @@ $('btnResetUsb').onclick = async () => {
   } catch (err) { toast(err.message, 'err'); }
 };
 
+let authState = { enabled: false, authenticated: true, username: 'admin', has_password: false, recovery_code: '' };
+let showRecCode = false;
+
+function handleAuthLocked() {
+  authState.enabled = true;
+  authState.authenticated = false;
+  if (eventSource) {
+    try { eventSource.close(); } catch {}
+    eventSource = null;
+  }
+  $('authOverlay').classList.add('open');
+  $('btnLogout').style.display = 'none';
+  $('loginPass').value = '';
+  $('loginPass').type = 'password';
+  if ($('chkShowLoginPw')) $('chkShowLoginPw').checked = false;
+  $('loginPass').focus();
+}
+
+function renderAuthCard() {
+  if ($('authVer')) $('authVer').textContent = authState.version || state.system?.version || '—';
+  const pill = $('authPill');
+  const pillTxt = $('authPillTxt');
+  if (!pill || !pillTxt) return;
+  pill.className = `pill ${authState.enabled ? 'ok' : 'warn'}`;
+  pillTxt.textContent = authState.enabled ? t('authProtected') : t('authOpen');
+  $('btnLogout').style.display = (authState.enabled && authState.authenticated) ? '' : 'none';
+  $('cfgAuthCurWrap').style.display = authState.enabled ? '' : 'none';
+  $('btnAuthDisable').style.display = authState.enabled ? '' : 'none';
+  $('btnAuthSave').textContent = authState.enabled ? t('btnAuthChange') : t('btnAuthEnable');
+  if (authState.recovery_code && authState.authenticated) {
+    $('authRecoveryBox').style.display = '';
+    $('cfgRecoveryCode').textContent = showRecCode ? authState.recovery_code : '••••-••••-••••';
+    $('btnToggleRecCode').textContent = showRecCode ? t('btnHide') : t('btnShow');
+  } else {
+    $('authRecoveryBox').style.display = 'none';
+  }
+}
+
+async function initAuthAndConnect() {
+  try {
+    authState = await api('/api/auth/status');
+  } catch {
+    authState = { enabled: false, authenticated: true, username: 'admin', has_password: false, recovery_code: '' };
+  }
+  renderAuthCard();
+  if (authState.enabled && !authState.authenticated) {
+    handleAuthLocked();
+  } else {
+    $('authOverlay').classList.remove('open');
+    connectEvents();
+  }
+}
+
+function setAuthErr(msg) {
+  const el = $('authError');
+  if (!msg) { el.style.display = 'none'; el.textContent = ''; return; }
+  el.textContent = msg;
+  el.style.display = '';
+}
+
+document.querySelectorAll('.lang-btn').forEach((btn) => {
+  btn.onclick = () => {
+    lang = btn.dataset.lang;
+    localStorage.setItem('airprint_lang', lang);
+    applyLang();
+  };
+});
+
+$('btnShowForgot').onclick = () => {
+  setAuthErr('');
+  $('loginForm').style.display = 'none';
+  $('forgotPanel').style.display = '';
+  $('recCodeInput').focus();
+};
+$('btnBackLogin').onclick = () => {
+  setAuthErr('');
+  $('forgotPanel').style.display = 'none';
+  $('loginForm').style.display = '';
+  $('loginPass').focus();
+};
+
+$('chkShowLoginPw').onchange = () => {
+  $('loginPass').type = $('chkShowLoginPw').checked ? 'text' : 'password';
+};
+$('chkShowRecPw').onchange = () => {
+  const tp = $('chkShowRecPw').checked ? 'text' : 'password';
+  $('recNewPw').type = tp;
+  $('recConfPw').type = tp;
+};
+$('chkShowCfgPw').onchange = () => {
+  const tp = $('chkShowCfgPw').checked ? 'text' : 'password';
+  $('cfgAuthCurPw').type = tp;
+  $('cfgAuthNewPw').type = tp;
+  $('cfgAuthConfPw').type = tp;
+};
+
+$('loginForm').onsubmit = async (e) => {
+  e.preventDefault();
+  setAuthErr('');
+  try {
+    const r = await api('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: $('loginPass').value }),
+    });
+    authState = { ...authState, enabled: true, authenticated: true, recovery_code: r.recovery_code || '' };
+    $('authOverlay').classList.remove('open');
+    $('loginPass').value = '';
+    $('loginPass').type = 'password';
+    $('chkShowLoginPw').checked = false;
+    renderAuthCard();
+    connectEvents();
+  } catch (err) {
+    setAuthErr(err.message);
+  }
+};
+
+$('recoverForm').onsubmit = async (e) => {
+  e.preventDefault();
+  setAuthErr('');
+  const np = $('recNewPw').value.trim();
+  const cp = $('recConfPw').value.trim();
+  if (np.length < 4) { setAuthErr(t('errPwShort')); return; }
+  if (np !== cp) { setAuthErr(t('errPwMismatch')); return; }
+  try {
+    const r = await api('/api/auth/recover', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ recovery_code: $('recCodeInput').value.trim(), new_password: np }),
+    });
+    authState = { enabled: true, authenticated: true, username: r.username || 'admin', has_password: true, recovery_code: r.recovery_code || '' };
+    showRecCode = true;
+    $('recCodeInput').value = '';
+    $('recNewPw').value = '';
+    $('recConfPw').value = '';
+    $('forgotPanel').style.display = 'none';
+    $('loginForm').style.display = '';
+    $('authOverlay').classList.remove('open');
+    renderAuthCard();
+    toast(t('authRecoveredToast'), 'ok');
+    connectEvents();
+  } catch (err) {
+    setAuthErr(err.message);
+  }
+};
+
+$('btnLogout').onclick = async () => {
+  try { await api('/api/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); } catch {}
+  toast(t('authLoggedOut'), 'ok');
+  handleAuthLocked();
+};
+
+$('authConfigForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const curPw = $('cfgAuthCurPw').value;
+  const newPw = $('cfgAuthNewPw').value.trim();
+  const confPw = $('cfgAuthConfPw').value.trim();
+  if (authState.enabled && !curPw) { toast(t('errCurPwReq'), 'err'); return; }
+  if (newPw || !authState.has_password || authState.enabled) {
+    if (newPw.length < 4) { toast(t('errPwShort'), 'err'); return; }
+    if (newPw !== confPw) { toast(t('errPwMismatch'), 'err'); return; }
+  }
+  const action = authState.enabled ? 'change' : 'enable';
+  try {
+    const r = await api('/api/auth/configure', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, current_password: curPw, new_password: newPw }),
+    });
+    authState = { enabled: true, authenticated: true, has_password: true, recovery_code: r.recovery_code || '' };
+    showRecCode = true;
+    $('cfgAuthCurPw').value = '';
+    $('cfgAuthNewPw').value = '';
+    $('cfgAuthConfPw').value = '';
+    $('chkShowCfgPw').checked = false;
+    $('cfgAuthCurPw').type = 'password';
+    $('cfgAuthNewPw').type = 'password';
+    $('cfgAuthConfPw').type = 'password';
+    renderAuthCard();
+    toast(action === 'change' ? t('authChangedToast') : t('authEnabledToast'), 'ok');
+  } catch (err) {
+    toast(err.message, 'err');
+  }
+};
+
+$('btnAuthDisable').onclick = async () => {
+  const curPw = $('cfgAuthCurPw').value;
+  if (!curPw) { toast(t('errCurPwReq'), 'err'); $('cfgAuthCurPw').focus(); return; }
+  try {
+    await api('/api/auth/configure', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'disable', current_password: curPw }),
+    });
+    authState.enabled = false;
+    authState.authenticated = true;
+    $('cfgAuthCurPw').value = '';
+    renderAuthCard();
+    toast(t('authDisabledToast'), 'ok');
+  } catch (err) {
+    toast(err.message, 'err');
+  }
+};
+
+$('btnToggleRecCode').onclick = () => {
+  showRecCode = !showRecCode;
+  renderAuthCard();
+};
+$('btnCopyRecCode').onclick = () => {
+  if (authState.recovery_code) void copyText(authState.recovery_code);
+};
+$('btnRegenRecCode').onclick = async () => {
+  const curPw = $('cfgAuthCurPw').value;
+  if (authState.enabled && !curPw) { toast(t('errCurPwReq'), 'err'); $('cfgAuthCurPw').focus(); return; }
+  try {
+    const r = await api('/api/auth/configure', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'regen_code', current_password: curPw }),
+    });
+    authState.recovery_code = r.recovery_code || '';
+    showRecCode = true;
+    renderAuthCard();
+    toast(t('authRegenToast'), 'ok');
+  } catch (err) {
+    toast(err.message, 'err');
+  }
+};
+
 applyLang();
-connectEvents();
+void initAuthAndConnect();
 setInterval(() => {
-  if (!document.hidden && $('logAutoRefresh')?.checked && $('tab-logs')?.classList.contains('on')) {
+  if (!document.hidden && $('logAutoRefresh')?.checked && $('tab-logs')?.classList.contains('on') && authState.authenticated) {
     void loadLogs();
   }
 }, 3000);

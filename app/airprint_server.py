@@ -9,12 +9,15 @@ from __future__ import annotations
 
 import ctypes
 import glob
+import hashlib
+import hmac
 import io
 import json
 import mimetypes
 import os
 import platform
 import re
+import secrets
 import shutil
 import socket
 import subprocess
@@ -430,8 +433,90 @@ def probe_capt_hardware_status(uri: str) -> dict | None:
         return result
 
 
-def classify_printer_alert(p: dict) -> dict | None:
-    """Derive a structured hardware/CUPS alert from CUPS Alerts, reason text, or live CAPT USB probe."""
+def _scan_sysfs_usb_devices() -> list[dict] | None:
+    """Read attached USB devices directly from Linux /sys/bus/usb/devices (<1 ms, zero subprocesses)."""
+    root = Path("/sys/bus/usb/devices")
+    if not root.is_dir():
+        return None
+    devices: list[dict] = []
+    try:
+        for entry in root.iterdir():
+            vid_file = entry / "idVendor"
+            if not vid_file.is_file():
+                continue
+            def _rd(name: str) -> str:
+                f = entry / name
+                try:
+                    return f.read_text("utf-8", errors="ignore").strip() if f.is_file() else ""
+                except OSError:
+                    return ""
+            is_printer = False
+            try:
+                for sub in entry.iterdir():
+                    cls_f = sub / "bInterfaceClass"
+                    if cls_f.is_file():
+                        cls_val = cls_f.read_text("utf-8", errors="ignore").strip().lower()
+                        if cls_val == "07":
+                            is_printer = True
+                            break
+            except OSError:
+                pass
+            devices.append({
+                "vid": _rd("idVendor").lower(),
+                "pid": _rd("idProduct").lower(),
+                "serial": _rd("serial").lower(),
+                "manufacturer": _rd("manufacturer").lower(),
+                "product": _rd("product").lower(),
+                "is_printer": is_printer,
+            })
+    except OSError:
+        return None
+    return devices
+
+
+def check_usb_printer_connected(uri: str, usb_devs: list[dict] | None) -> bool | None:
+    """Verify whether a CUPS usb:// or hp:/usb/ printer is physically powered on & plugged in."""
+    if not uri or usb_devs is None:
+        return None
+    low = uri.lower()
+    if not (low.startswith("usb://") or low.startswith("hp:/usb/")):
+        return None
+    parsed = urlparse(uri)
+    qs = parse_qs(parsed.query)
+    serial = unquote((qs.get("serial") or [""])[0]).strip().lower()
+    if serial:
+        return any(d["serial"] == serial for d in usb_devs if d["serial"])
+
+    # No serial in URI: match make/model tokens against sysfs manufacturer + product
+    if low.startswith("usb://"):
+        make = unquote(parsed.netloc or "").strip().lower()
+        model = unquote((parsed.path or "").lstrip("/")).strip().lower()
+    else:
+        make = "hp"
+        model = unquote((parsed.path or "").replace("/usb/", "", 1)).replace("_", " ").strip().lower()
+
+    if make in ("", "unknown") and model in ("", "printer", "usb printer"):
+        return any(d["is_printer"] for d in usb_devs)
+
+    model_tokens = [tok for tok in re.split(r"[^a-z0-9]+", model) if len(tok) >= 3 and tok not in ("series", "printer", "usb", "device", "class")]
+    for d in usb_devs:
+        hay = f"{d['manufacturer']} {d['product']}"
+        if model_tokens and any(tok in hay for tok in model_tokens):
+            return True
+        if d["is_printer"] and make and make in hay:
+            return True
+    return False
+
+
+def classify_printer_alert(p: dict, usb_devs: list[dict] | None = None) -> dict | None:
+    """Derive a structured hardware/CUPS alert from USB presence, CUPS Alerts, reason text, or live CAPT probe."""
+    uri = p.get("uri", "")
+    # 1. Universal USB power/cable check for ALL brands (HP, Brother, Epson, Canon, Samsung, Thermal...)
+    if p.get("state") != "processing":
+        usb_ok = check_usb_printer_connected(uri, usb_devs)
+        if usb_ok is False:
+            return {"code": "disconnected", "level": "warn", "raw": "USB offline"}
+
     alerts_str = " ".join(p.get("alerts") or []).lower()
     reason_str = (p.get("reason") or "").lower()
     combined = f"{alerts_str} {reason_str}".strip()
@@ -452,9 +537,9 @@ def classify_printer_alert(p: dict) -> dict | None:
         if "no profiles specified" not in combined and "rendering completed" not in combined:
             return {"code": "job_error", "level": "err", "raw": p.get("reason") or alerts_str}
 
-    # Live read-only hardware probe for idle Canon CAPT USB printers
+    # 2. Live read-only hardware probe for idle Canon CAPT USB printers
     if p.get("state") == "idle":
-        hw = probe_capt_hardware_status(p.get("uri", ""))
+        hw = probe_capt_hardware_status(uri)
         if hw:
             return hw
     return None
@@ -546,11 +631,12 @@ def list_printers() -> list[dict]:
                 "shared": True,
             })
 
-    # Attach live IPP URL and hardware/CUPS alert classification
+    # Attach live IPP URL and hardware/USB/CUPS alert classification
     ip = get_primary_ip()
+    usb_devs = _scan_sysfs_usb_devices()
     for p in printers:
         p["ipp_url"] = f"http://{ip}:631/printers/{p['name']}"
-        p["alert"] = classify_printer_alert(p)
+        p["alert"] = classify_printer_alert(p, usb_devs)
     return printers
 
 
@@ -624,7 +710,7 @@ def list_jobs() -> list[dict]:
             continue
         lines = [l.strip() for l in out.splitlines() if l.strip()]
         if st == "completed":
-            lines = lines[-20:][::-1]
+            lines = lines[:20]
         for line in lines:
             parts = line.split(None, 3)
             if len(parts) < 3:
@@ -644,6 +730,140 @@ def list_jobs() -> list[dict]:
                 "state": effective_st,
             })
     return jobs
+
+
+# ---------------------------------------------------------------------------
+# Web UI Authentication, Session Cookies & CLI-Recoverable Storage
+# ---------------------------------------------------------------------------
+AUTH_FILE = Path(os.environ.get("AIRPRINT_AUTH_FILE", "/etc/airprint-linux/auth.json"))
+AUTH_PBKDF2_ITERS = 120_000
+AUTH_SESSION_TTL = 7 * 24 * 3600
+AUTH_COOKIE_NAME = "airprint_sid"
+_AUTH_LOCK = threading.Lock()
+_AUTH_SESSIONS: dict[str, dict] = {}
+_AUTH_FAILS: dict[str, list[float]] = {}
+
+
+def _auth_hash_pw(password: str, salt_hex: str | None = None) -> str:
+    salt = bytes.fromhex(salt_hex) if salt_hex else secrets.token_bytes(16)
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, AUTH_PBKDF2_ITERS)
+    return f"pbkdf2_sha256${AUTH_PBKDF2_ITERS}${salt.hex()}${dk.hex()}"
+
+
+def _auth_verify_pw(password: str, stored_hash: str) -> bool:
+    try:
+        scheme, iters_s, salt_hex, expected_hex = stored_hash.split("$", 3)
+        if scheme != "pbkdf2_sha256":
+            return False
+        dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), bytes.fromhex(salt_hex), int(iters_s))
+        return hmac.compare_digest(dk.hex(), expected_hex)
+    except Exception:
+        return False
+
+
+def _auth_gen_recovery() -> str:
+    alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    return "-".join("".join(secrets.choice(alphabet) for _ in range(4)) for _ in range(3))
+
+
+def _auth_load() -> tuple[dict, float]:
+    default = {
+        "enabled": False,
+        "username": "admin",
+        "password_hash": "",
+        "password_plain": "",
+        "recovery_code": "",
+        "updated_at": "",
+    }
+    if not AUTH_FILE.is_file():
+        return default, 0.0
+    try:
+        st = AUTH_FILE.stat()
+        data = json.loads(AUTH_FILE.read_text("utf-8"))
+        if isinstance(data, dict):
+            default.update(data)
+        return default, st.st_mtime
+    except Exception:
+        return default, 0.0
+
+
+def _auth_save(data: dict) -> float:
+    AUTH_FILE.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        os.chmod(AUTH_FILE.parent, 0o700)
+    except OSError:
+        pass
+    data["updated_at"] = time.strftime("%Y-%m-%d %H:%M:%S %z")
+    tmp = AUTH_FILE.with_suffix(".tmp")
+    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+    os.chmod(str(tmp), 0o600)
+    os.replace(str(tmp), str(AUTH_FILE))
+    os.chmod(str(AUTH_FILE), 0o600)
+    try:
+        return AUTH_FILE.stat().st_mtime
+    except OSError:
+        return time.time()
+
+
+def _auth_rate_limited(ip: str) -> bool:
+    now = time.time()
+    with _AUTH_LOCK:
+        hist = [t for t in _AUTH_FAILS.get(ip, []) if now - t < 300.0]
+        _AUTH_FAILS[ip] = hist
+        return len(hist) >= 8
+
+
+def _auth_record_fail(ip: str) -> None:
+    now = time.time()
+    with _AUTH_LOCK:
+        hist = [t for t in _AUTH_FAILS.get(ip, []) if now - t < 300.0]
+        hist.append(now)
+        _AUTH_FAILS[ip] = hist
+
+
+def _auth_clear_fail(ip: str) -> None:
+    with _AUTH_LOCK:
+        _AUTH_FAILS.pop(ip, None)
+
+
+def _auth_create_session(username: str, mtime: float) -> str:
+    tok = secrets.token_urlsafe(32)
+    with _AUTH_LOCK:
+        now = time.time()
+        for k in [k for k, v in _AUTH_SESSIONS.items() if v["exp"] < now]:
+            _AUTH_SESSIONS.pop(k, None)
+        _AUTH_SESSIONS[tok] = {"username": username, "exp": now + AUTH_SESSION_TTL, "mtime": mtime}
+    return tok
+
+
+def _auth_check_token(tok: str) -> bool:
+    cfg, mtime = _auth_load()
+    if not cfg.get("enabled"):
+        return True
+    if not tok:
+        return False
+    now = time.time()
+    with _AUTH_LOCK:
+        sess = _AUTH_SESSIONS.get(tok)
+        if not sess:
+            return False
+        if sess["exp"] < now or sess["mtime"] != mtime:
+            _AUTH_SESSIONS.pop(tok, None)
+            return False
+        return True
+
+
+def _parse_cookie(header_val: str, name: str) -> str:
+    for part in (header_val or "").split(";"):
+        part = part.strip()
+        if "=" in part:
+            k, v = part.split("=", 1)
+            if k.strip() == name:
+                return v.strip()
+    return ""
 
 
 # ---------------------------------------------------------------------------
@@ -1198,14 +1418,26 @@ class AirPrintHandler(BaseHTTPRequestHandler):
     def log_message(self, fmt: str, *args) -> None:
         return  # Keep journal clean; errors are explicitly logged
 
-    def send_json(self, data: dict | list, status: int = 200) -> None:
+    def send_json(self, data: dict | list, status: int = 200, extra_headers: dict[str, str] | None = None) -> None:
         body = json.dumps(data, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
+        if extra_headers:
+            for k, v in extra_headers.items():
+                self.send_header(k, v)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def _session_token(self) -> str:
+        return _parse_cookie(self.headers.get("Cookie", ""), AUTH_COOKIE_NAME)
+
+    def _require_auth(self) -> bool:
+        if _auth_check_token(self._session_token()):
+            return True
+        self.send_json({"error": "Authentication required", "auth_required": True}, 401)
+        return False
 
     def read_json_body(self) -> dict:
         length = int(self.headers.get("Content-Length", "0"))
@@ -1218,6 +1450,24 @@ class AirPrintHandler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path
         qs = parse_qs(parsed.query)
+
+        if path == "/api/auth/status":
+            cfg, _ = _auth_load()
+            authed = _auth_check_token(self._session_token())
+            enabled = bool(cfg.get("enabled"))
+            self.send_json({
+                "version": VERSION,
+                "enabled": enabled,
+                "authenticated": authed,
+                "username": cfg.get("username") or "admin",
+                "has_password": bool(cfg.get("password_hash")),
+                "recovery_code": (cfg.get("recovery_code") or "") if authed else "",
+            })
+            return
+
+        if path == "/events" or path.startswith("/api/"):
+            if not self._require_auth():
+                return
 
         if path == "/api/state":
             force = (qs.get("refresh") or ["0"])[0] in ("1", "true")
@@ -1382,19 +1632,36 @@ class AirPrintHandler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path
 
+        if path == "/eSCL/ScanJobs":
+            self.handle_escl_create_job()
+            return
+
+        public_post = ("/api/auth/login", "/api/auth/logout", "/api/auth/recover")
+        if path not in public_post and not self._require_auth():
+            return
+
         if path == "/api/print":
             self.handle_print()
             trigger_state_refresh()
-            return
-
-        if path == "/eSCL/ScanJobs":
-            self.handle_escl_create_job()
             return
 
         try:
             body = self.read_json_body()
         except Exception:
             self.send_json({"error": "Invalid JSON payload"}, 400)
+            return
+
+        if path == "/api/auth/login":
+            self.handle_auth_login(body)
+            return
+        if path == "/api/auth/logout":
+            self.handle_auth_logout()
+            return
+        if path == "/api/auth/recover":
+            self.handle_auth_recover(body)
+            return
+        if path == "/api/auth/configure":
+            self.handle_auth_configure(body)
             return
 
         if path == "/api/printers/add":
@@ -1408,6 +1675,8 @@ class AirPrintHandler(BaseHTTPRequestHandler):
             self.handle_printer_action(body)
         elif path == "/api/jobs/cancel":
             self.handle_cancel_job(body)
+        elif path == "/api/jobs/clear-history":
+            self.handle_clear_job_history()
         elif path == "/api/scan":
             self.handle_scan(body)
         elif path == "/api/photocopy":
@@ -1426,6 +1695,153 @@ class AirPrintHandler(BaseHTTPRequestHandler):
             self.send_json({"error": "Endpoint not found"}, 404)
             return
         trigger_state_refresh()
+
+    def handle_auth_login(self, body: dict) -> None:
+        ip = self.client_address[0] if self.client_address else "unknown"
+        if _auth_rate_limited(ip):
+            self.send_json({"error": "Too many failed login attempts. Try again in 5 minutes."}, 429)
+            return
+        cfg, mtime = _auth_load()
+        if not cfg.get("enabled"):
+            self.send_json({"ok": True, "enabled": False})
+            return
+        pw = str(body.get("password") or "")
+        if not _auth_verify_pw(pw, cfg.get("password_hash") or ""):
+            _auth_record_fail(ip)
+            self.send_json({"error": "Invalid password"}, 401)
+            return
+        _auth_clear_fail(ip)
+        tok = _auth_create_session("webui", mtime)
+        cookie = f"{AUTH_COOKIE_NAME}={tok}; Path=/; HttpOnly; SameSite=Lax; Max-Age={AUTH_SESSION_TTL}"
+        self.send_json(
+            {"ok": True, "recovery_code": cfg.get("recovery_code") or ""},
+            extra_headers={"Set-Cookie": cookie},
+        )
+
+    def handle_auth_logout(self) -> None:
+        tok = self._session_token()
+        if tok:
+            with _AUTH_LOCK:
+                _AUTH_SESSIONS.pop(tok, None)
+        cookie = f"{AUTH_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"
+        self.send_json({"ok": True}, extra_headers={"Set-Cookie": cookie})
+
+    def handle_auth_recover(self, body: dict) -> None:
+        ip = self.client_address[0] if self.client_address else "unknown"
+        if _auth_rate_limited(ip):
+            self.send_json({"error": "Too many failed recovery attempts. Try again in 5 minutes."}, 429)
+            return
+        cfg, _ = _auth_load()
+        stored_code = (cfg.get("recovery_code") or "").replace("-", "").replace(" ", "").upper()
+        given_code = str(body.get("recovery_code") or "").replace("-", "").replace(" ", "").upper()
+        new_pw = str(body.get("new_password") or "").strip()
+        if not stored_code or not given_code or not hmac.compare_digest(given_code, stored_code):
+            _auth_record_fail(ip)
+            self.send_json({"error": "Invalid recovery code"}, 403)
+            return
+        if len(new_pw) < 4:
+            self.send_json({"error": "New password must be at least 4 characters"}, 400)
+            return
+        _auth_clear_fail(ip)
+        cfg["password_hash"] = _auth_hash_pw(new_pw)
+        cfg["password_plain"] = new_pw
+        cfg["recovery_code"] = _auth_gen_recovery()
+        cfg["enabled"] = True
+        new_mtime = _auth_save(cfg)
+        with _AUTH_LOCK:
+            _AUTH_SESSIONS.clear()
+        tok = _auth_create_session(cfg.get("username") or "admin", new_mtime)
+        cookie = f"{AUTH_COOKIE_NAME}={tok}; Path=/; HttpOnly; SameSite=Lax; Max-Age={AUTH_SESSION_TTL}"
+        self.send_json(
+            {"ok": True, "username": cfg.get("username") or "admin", "recovery_code": cfg["recovery_code"]},
+            extra_headers={"Set-Cookie": cookie},
+        )
+
+    def handle_auth_configure(self, body: dict) -> None:
+        action = str(body.get("action") or "").strip()
+        cfg, _ = _auth_load()
+        was_enabled = bool(cfg.get("enabled"))
+        cur_pw = str(body.get("current_password") or "")
+        new_pw = str(body.get("new_password") or "").strip()
+        username = str(body.get("username") or cfg.get("username") or "admin").strip()
+        if not username or len(username) > 32 or any(c.isspace() for c in username):
+            self.send_json({"error": "Invalid username (1-32 non-space characters)"}, 400)
+            return
+
+        if action == "enable":
+            if new_pw:
+                if len(new_pw) < 4:
+                    self.send_json({"error": "Password must be at least 4 characters"}, 400)
+                    return
+                cfg["password_hash"] = _auth_hash_pw(new_pw)
+                cfg["password_plain"] = new_pw
+            elif not cfg.get("password_hash"):
+                self.send_json({"error": "Please set a password (minimum 4 characters)"}, 400)
+                return
+            cfg["username"] = username
+            if not cfg.get("recovery_code"):
+                cfg["recovery_code"] = _auth_gen_recovery()
+            cfg["enabled"] = True
+            new_mtime = _auth_save(cfg)
+            tok = _auth_create_session(username, new_mtime)
+            cookie = f"{AUTH_COOKIE_NAME}={tok}; Path=/; HttpOnly; SameSite=Lax; Max-Age={AUTH_SESSION_TTL}"
+            self.send_json(
+                {"ok": True, "enabled": True, "username": username, "recovery_code": cfg["recovery_code"]},
+                extra_headers={"Set-Cookie": cookie},
+            )
+            return
+
+        if action == "change":
+            if was_enabled and not _auth_verify_pw(cur_pw, cfg.get("password_hash") or ""):
+                self.send_json({"error": "Current password is incorrect"}, 403)
+                return
+            if len(new_pw) < 4:
+                self.send_json({"error": "New password must be at least 4 characters"}, 400)
+                return
+            cfg["username"] = username
+            cfg["password_hash"] = _auth_hash_pw(new_pw)
+            cfg["password_plain"] = new_pw
+            if not cfg.get("recovery_code"):
+                cfg["recovery_code"] = _auth_gen_recovery()
+            cfg["enabled"] = True
+            new_mtime = _auth_save(cfg)
+            with _AUTH_LOCK:
+                _AUTH_SESSIONS.clear()
+            tok = _auth_create_session(username, new_mtime)
+            cookie = f"{AUTH_COOKIE_NAME}={tok}; Path=/; HttpOnly; SameSite=Lax; Max-Age={AUTH_SESSION_TTL}"
+            self.send_json(
+                {"ok": True, "enabled": True, "username": username, "recovery_code": cfg["recovery_code"]},
+                extra_headers={"Set-Cookie": cookie},
+            )
+            return
+
+        if action == "disable":
+            if was_enabled and not _auth_verify_pw(cur_pw, cfg.get("password_hash") or ""):
+                self.send_json({"error": "Current password is incorrect"}, 403)
+                return
+            cfg["enabled"] = False
+            _auth_save(cfg)
+            with _AUTH_LOCK:
+                _AUTH_SESSIONS.clear()
+            cookie = f"{AUTH_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"
+            self.send_json({"ok": True, "enabled": False}, extra_headers={"Set-Cookie": cookie})
+            return
+
+        if action == "regen_code":
+            if was_enabled and not _auth_verify_pw(cur_pw, cfg.get("password_hash") or ""):
+                self.send_json({"error": "Current password is incorrect"}, 403)
+                return
+            cfg["recovery_code"] = _auth_gen_recovery()
+            new_mtime = _auth_save(cfg)
+            tok = _auth_create_session(cfg.get("username") or "admin", new_mtime)
+            cookie = f"{AUTH_COOKIE_NAME}={tok}; Path=/; HttpOnly; SameSite=Lax; Max-Age={AUTH_SESSION_TTL}"
+            self.send_json(
+                {"ok": True, "recovery_code": cfg["recovery_code"]},
+                extra_headers={"Set-Cookie": cookie},
+            )
+            return
+
+        self.send_json({"error": "Invalid auth action"}, 400)
 
     def handle_sse_events(self) -> None:
         self.send_response(200)
@@ -1811,6 +2227,13 @@ class AirPrintHandler(BaseHTTPRequestHandler):
         rc, _, err = run_cmd(["cancel", job_id], timeout=8)
         if rc != 0:
             self.send_json({"error": err.strip() or "Không hủy được lệnh in"}, 500)
+            return
+        self.send_json({"ok": True})
+
+    def handle_clear_job_history(self) -> None:
+        rc, _, err = run_cmd(["cancel", "-a", "-x"], timeout=10)
+        if rc != 0:
+            self.send_json({"error": err.strip() or "Failed to clear print job history"}, 500)
             return
         self.send_json({"ok": True})
 

@@ -7,7 +7,7 @@ Turn any **Armbian** board (Amlogic S905W/S905X TV Box, Orange Pi, NanoPi, Banan
 Includes **CUPS + Avahi AirPrint/mDNS**, **USB Plug-and-Play auto-setup (`udev`)**, **SANE Document Scanner + Wireless AirScan (`eSCL`) + 1-Click Photocopy**, a curated stack of **open-source multi-vendor printer drivers** (Canon CAPT, HP `foo2zjs`/`hpijs`, Brother `brlaser`, Samsung/Xerox `SpliX`, Epson `ESC/P-R`, `Gutenprint`, Brother `P-Touch`/`QL`, `DYMO`, `IPP Everywhere`, `Raw Queue`), a lightweight **bilingual (EN/VI) Obsidian Cyber Glass Web UI** on port `:8088`, and an optional **Linux USB Printer Gadget (`g_printer`) bridge** so you can print via **Wi-Fi AirPrint and direct PC USB simultaneously**.
 
 - **Author & Maintainer:** [Vũ Tuyển](https://www.facebook.com/TWFyaW9uMDAx)
-- **Version:** `12/12/2026`
+- **Version:** `12/12/2026-1`
 - **License:** GNU GPL-3.0-or-later ([LICENSE](LICENSE))
 - **Ultra-compact ESP32-S3 microcontroller edition (no Linux required):** https://github.com/marion001/ESP32s3_N16R8-AirPrint
 
@@ -38,13 +38,15 @@ Includes **CUPS + Avahi AirPrint/mDNS**, **USB Plug-and-Play auto-setup (`udev`)
   - Scan from any USB or network multifunction printer/scanner supported by **SANE** (`sane-utils` + `sane-airscan`) directly in the browser to **JPEG, PNG, or PDF** at `75 / 150 / 300 / 600 DPI` (Color / Grayscale / B&W, Flatbed or ADF).
   - **1-Click Photocopy:** Scan a page and automatically forward it straight to any configured printer.
   - **Built-in AirScan (eSCL) server** at `http://<SERVER-IP>:8088/eSCL` advertised via Avahi (`_uscan._tcp`) so **macOS Image Capture, Windows Scan, and Mopria/iOS** can scan wirelessly too.
-- **Bilingual Obsidian Cyber Glass Web UI on Port `:8088`** *(English default + instant `EN | VI` switcher; never conflicts with existing `apache2:80`, `nginx:80`, or `:5000` services)*:
-  - Drag-and-drop printing for **PDF, JPG, PNG, WebP, and TXT** files.
-  - Full print job control: target printer, copies, media size (`A4`, `A5`, `A6`, `B5`, `Letter`, `Legal`, Envelopes, `100×150 mm` shipping labels, `80 mm` / `58 mm` thermal receipts), **auto or manual duplex (All / Odd / Even / Reverse order)**, **N-up (1 / 2 / 4 / 6 / 9 pages per sheet)**, orientation, and color/grayscale mode.
+- **Bilingual Obsidian Cyber Glass Web UI on Port `:8088`** *(English default + instant `EN | VI` switcher; real-time **SSE `/events`** hub with `<5 ms` cached state; never conflicts with existing `apache2:80`, `nginx:80`, or `:5000` services)*:
+  - Drag-and-drop printing for **PDF, JPG, PNG, WebP, and TXT** files across **29 standard market paper sizes with exact `mm` dimensions** (`A4`, `A5`, `A6`, `A3`, `B5 JIS/ISO`, `B4`, `B6`, `US Letter`, `Legal`, `Folio/F4`, `Executive`, `Statement`, `4×6` / `5×7` Photo, `Postcard`, `DL/C5/C6/#10/Monarch` Envelopes, `100×150 / 100×100 / 75×100 / 50×30 mm` shipping labels, `K80 / K58` thermal receipts) — plus CUPS `ReadyPaperSizes` so iPhone/iPad/Android AirPrint displays all supported paper sizes cleanly.
+  - Full print job control: target printer, copies, **auto or manual duplex (All / Odd / Even / Reverse order)**, **N-up (1 / 2 / 4 / 6 / 9 pages per sheet)**, orientation, and color/grayscale mode.
+  - **Live Hardware Status & Fault Alerts:** Universal USB unplugged / powered-off detection via Linux `/sys/bus/usb/devices` for **every USB printer brand**, CUPS IPP `Alerts:` classification (Paper Jam, Out of Paper, Cover Open, No Cartridge, Low Toner, Offline), plus direct read-only `libusb` `GetExtendedStatus` probing for idle Canon CAPT printers (`LBP2900/3000/3010/6000`).
+  - **Print Queue & History with Document Names:** Displays the exact printed filename (`PDF`, `JPEG`, `Test Page`…), human-readable file size, newest-first order, and real job status (`Processing`, `Completed`, `Canceled`, `Failed`).
   - **2-Sided ID Card Composer (ID-1 `85.6 × 54 mm`):** Upload front & back photos, arrange at true physical scale on A4 in the browser, and print with one click.
-  - **One-click IPP URL copy** (works over plain HTTP LAN as well as HTTPS) for Windows setup.
-  - Live hardware telemetry (CPU temperature, RAM, disk, uptime, `lsusb`, systemd service health, and live `journalctl` logs).
-- **Automatic GitHub Online Updates (`version.json`):** Checks `marion001/AirPrint-Linux-Server` every 12 hours (or on demand in the **System & OTG** tab) to pull new printer auto-matching rules, scripts, and Web UI updates safely (validating Python syntax before applying and keeping all CUPS printers & settings intact; toggle via `AIRPRINT_AUTO_UPDATE=1/0`).
+  - **Dedicated `Logs` Tab:** Inspect live CUPS `error_log`, `systemd` service journals, kernel `dmesg` USB events, toggle CUPS Debug mode, download `.txt` diagnostics, and **Reset USB Printers** in one click.
+  - **Dedicated `Password` Tab & CLI Recovery (`airprint-passwd`):** Optional password-only Web UI login protection (with show/hide checkbox, `PBKDF2-HMAC-SHA256`, `HttpOnly` sessions, 12-character Recovery Code, and `sudo airprint-passwd show / set / disable` CLI tool) — AirPrint (`:631`) and AirScan (`/eSCL`) continue working seamlessly on LAN.
+  - **Dedicated `Updates` Tab (`version.json`):** Checks `marion001/AirPrint-Linux-Server` every 12 hours (or on demand) to pull new printer auto-matching rules, scripts, and Web UI updates safely while preserving CUPS queues and auth config (`AIRPRINT_AUTO_UPDATE=1/0`).
 - **Optional Simultaneous USB + Wi-Fi Printing (`g_printer`):** On boards with a Linux USB Device Controller (`/sys/class/udc/*` such as Amlogic S905W, Orange Pi Zero 2W/3/PC, Raspberry Pi Zero/4), enabling `airprint-usb-gadget` exposes the board's OTG port as a virtual USB printer for your PC while merging USB and Wi-Fi print jobs safely through the CUPS queue.
 
 ---
@@ -66,7 +68,7 @@ Because AirPrint Linux runs the full native CUPS filter pipeline on Linux, a sta
 
 | Driver Stack | Package / Source | Protocol | Supported Brands & Representative Models |
 |---|---|---|---|
-| **Canon CAPT (`captdriver`)** | Built natively from `mounaiban/captdriver` (`rastertocapt` + `canon-lbp.drv`) | CAPT / Hi-SCoA | **Canon Laser Shot / i-SENSYS:** `LBP2900`, `LBP2900B`, `LBP3000`, `LBP3010`, `LBP3018`, `LBP3050` *(see [Extending Drivers](#how-to-add-new-drivers--extend-the-project) for additional CAPT forks)* |
+| **Canon CAPT (`captdriver`)** | Built natively from `ValdikSS/captdriver` (`val` branch — large-page streaming + hardware fault alerts) + automatic CUPS USB anti-race patch (`cups#1461` on CUPS < 2.4.17) | CAPT / Hi-SCoA | **Canon Laser Shot / i-SENSYS:** `LBP2900`, `LBP2900B`, `LBP3000`, `LBP3010`, `LBP3018`, `LBP3050`, `LBP6000` |
 | **Canon CARPS (`carps-cups`)** | Built natively from `ondrej-zary/carps-cups` (`rastertocarps` + PPDs) | CARPS v1 (GPL-2.0) | **Canon imageCLASS / LaserBase:** `MF3110`, `MF3220`, `MF3240`, `MF5630`, `MF5650`, `MF5730`, `MF5750`, `MF5770`, `D320`, `D340`, `D383`, `PC-D320/D340`, `LBP-1120` (CARPS) |
 | **Canon UFR II / UFRII LT (`cnrdrvcups-ufr2`)** | Official Canon Linux `.deb` (`arm64` / `amd64`) via [`install-canon-ufrii.sh`](scripts/install-canon-ufrii.sh) + SANE `sane-pixma` | UFR II / UFRII LT / CARPS2 | **Canon imageCLASS / i-SENSYS:** **`MF4122` (`04a9:26a3`, scan works out-of-the-box via SANE `pixma`)**, `MF4120/4140/4150`, `MF3010`, `MF4410/4450`, `MF4720`, `MF244dw`, `LBP6030`, `LBP6230dn`, `LBP151dw` |
 | **HP ZjStream / XQX / QPDL / LAVA / HiPERC (`foo2zjs`)** | `printer-driver-foo2zjs` | ZjStream, XQX, QPDL, LAVA, HBPL, HiPERC | **HP LaserJet:** `1000`, `1005`, `1018`, `1020`, `P1005`, `P1006`, `P1007`, `P1008`, `P1505`, `M1005`, `M1120`, **`P1102`**, **`P1102w`**, `P1566`, `P1606dn`, `M1132`, `M1212nf`, `CP1025`, `CP1025nw`, `M12a` · **Konica Minolta** `magicolor 2300/2430/2530` · **Oki** `C301/C310/C510` · **Ricoh** `SP 100/112/200` · **Lexmark** `C500` · **Xerox** `Phaser 6110/6115` |
@@ -122,7 +124,7 @@ One single `.deb` package installs cleanly across `arm64`, `armhf`, and `amd64` 
 ```bash
 # 1. Install the prebuilt package from dist/
 sudo apt update
-sudo apt install -y ./dist/airprint-linux_2026.12.12_all.deb
+sudo apt install -y ./dist/airprint-linux_2026.12.12-1_all.deb
 
 # 2. (Optional) If using Canon LBP2900/3000/3010, build & install captdriver:
 sudo bash /opt/airprint-linux/scripts/install-captdriver.sh
@@ -160,6 +162,19 @@ docker compose down
 | **Obsidian Web UI (`EN \| VI`)** | `http://<SERVER-IP>:8088` | Manage printers, USB Auto-PnP, quick print, **Scan & 1-Click Photocopy**, ID card composer, telemetry & logs |
 | **AirScan (eSCL) Endpoint** | `http://<SERVER-IP>:8088/eSCL` | Wireless scanner discovery via Avahi `_uscan._tcp` for macOS Image Capture, Windows Scan & Mopria |
 | **CUPS Web Admin** | `http://<SERVER-IP>:631` | Advanced CUPS configuration, PPD defaults, raw printer administration |
+
+#### Web UI Navigation Tabs (`:8088`)
+
+| Tab | Purpose |
+|---|---|
+| **Printers** | Live printer cards (SSE `/events`), hardware/USB fault alerts, 1-click Test Page, Rename, Copy IPP, Quick Print (29 paper sizes with `mm`), newest-first Job History with document names |
+| **Scan & Copy** | SANE document scanner (JPEG/PNG/PDF, 75–600 DPI), saved scan gallery, 1-Click Photocopy, AirScan `/eSCL` endpoint |
+| **Add Printer** | Manual USB/network printer discovery (`lpinfo`), smart PPD driver search across 5,413+ profiles |
+| **ID Card** | 2-sided ID-1 (`85.6 × 54 mm`) card composer on A4 with live browser preview & 1-click print |
+| **System & OTG** | CPU/RAM/disk telemetry, `systemd` service status, USB Auto-PnP toggle, Linux USB Gadget (`g_printer`) bridge + `lsusb` |
+| **Logs** | Live `CUPS error_log`, `systemd` journal, kernel `dmesg`, CUPS Debug toggle, `.txt` report download, 1-click **Reset USB Printers** |
+| **Password** | Enable/change/disable password-only Web UI lock (with show/hide checkbox & red topbar **Sign Out** button), 12-char Recovery Code & `airprint-passwd` CLI guide |
+| **Updates** | Check `version.json` on GitHub, view release notes, toggle 12h Auto-Update, and apply 1-click online updates |
 
 ### 2. Plug-and-Play USB Printers & Manual Setup
 
@@ -321,6 +336,28 @@ if "myprinter" in hay and "mybrand" in query.lower():
 
 ---
 
+## Web UI Password Protection & Forgot Password Recovery
+
+By default, the Web UI on port `:8088` is open on your LAN for quick initial setup. You can lock it with a password at any time:
+
+1. Open the **`Password`** tab on the Web UI, enter a new password (min 4 characters), and click **Enable Login Password**.
+2. Save the generated **12-character Recovery Code** (`XXXX-XXXX-XXXX`).
+3. **AirPrint (`:631`) and AirScan (`/eSCL`) stay unaffected** — phones and computers on the LAN can keep printing and scanning normally.
+
+### Forgot your Web UI password?
+- **Option 1 — Directly in the browser:** Click **Forgot password?** on the Sign In screen, enter your **Recovery Code**, and set a new password immediately.
+- **Option 2 — Via SSH command line on Linux (`airprint-passwd`):**
+  ```bash
+  sudo airprint-passwd show              # View current password & recovery code
+  sudo airprint-passwd set NEW_PASSWORD  # Reset password and enable login
+  sudo airprint-passwd disable           # Unlock Web UI (disable password immediately)
+  sudo airprint-passwd enable            # Re-enable login protection
+  sudo airprint-passwd regen-code        # Generate a new recovery code
+  ```
+  *(Auth settings are stored in `/etc/airprint-linux/auth.json` with mode `0600 root:root` and are preserved across online GitHub updates.)*
+
+---
+
 ## Project Layout
 
 ```text
@@ -333,13 +370,14 @@ AirPrint-Linux-Server/
 ├── install.sh                       # Universal 1-command installer
 ├── uninstall.sh                     # Clean uninstaller
 ├── app/
-│   ├── airprint_server.py           # Zero-dependency Python 3 HTTP/REST API & Web UI server
+│   ├── airprint_server.py           # Zero-dependency Python 3 HTTP/REST/SSE (/events) & Auth server
 │   ├── usb_gadget_daemon.py         # /dev/g_printer0 -> CUPS lp bridge daemon
-│   └── static/                      # Obsidian Cyber Glass UI (index.html, style.css, app.js)
+│   └── static/                      # Obsidian Cyber Glass UI (index.html, style.css, app.js, favicon.svg)
 ├── scripts/
-│   ├── configure-cups.sh            # Enables LAN CUPS :631, AirPrint & Avahi eSCL
+│   ├── configure-cups.sh            # Enables LAN CUPS :631, ReadyPaperSizes, AirPrint & Avahi eSCL
+│   ├── airprint-passwd.py           # CLI tool (airprint-passwd) to view/reset/disable Web UI password
 │   ├── auto-add-usb-printer.py      # USB Plug-and-Play auto PPD matcher & lpadmin hook
-│   ├── install-captdriver.sh        # Native compiler for Canon CAPT (rastertocapt + PPDs)
+│   ├── install-captdriver.sh        # Native compiler for ValdikSS/captdriver (val) + CUPS USB race patch
 │   ├── install-carps.sh             # Native compiler for Canon CARPS (rastertocarps + PPDs)
 │   ├── install-canon-ufrii.sh       # Helper for official Canon UFR II / UFRII LT (MF4122, LBP6030...)
 │   ├── self-update.py               # GitHub online updater (checks version.json & validates before applying)
@@ -363,7 +401,7 @@ AirPrint-Linux-Server/
 ## License & Upstream References
 
 - Distributed under **GNU GPL-3.0-or-later** ([LICENSE](LICENSE)).
-- Built on open-source Linux printing & scanning projects: **OpenPrinting CUPS**, **Avahi**, **SANE (`sane-backends` / `sane-airscan`)**, **[mounaiban/captdriver](https://github.com/mounaiban/captdriver)**, **[ondrej-zary/carps-cups](https://github.com/ondrej-zary/carps-cups)**, **[OpenPrinting/foo2zjs](https://github.com/OpenPrinting/foo2zjs)** (GPL-2.0-or-later), **[Owl-Maintain/brlaser](https://github.com/Owl-Maintain/brlaser)**, **OpenPrinting SpliX**, **Gutenprint**, **HPLIP/HPIJS**, **epson-inkjet-printer-escpr**, **ptouch-driver**, and **dymo-cups-drivers**.
+- Built on open-source Linux printing & scanning projects: **OpenPrinting CUPS**, **Avahi**, **SANE (`sane-backends` / `sane-airscan`)**, **[ValdikSS/captdriver](https://github.com/ValdikSS/captdriver/tree/val)** / **[mounaiban/captdriver](https://github.com/mounaiban/captdriver)**, **[ondrej-zary/carps-cups](https://github.com/ondrej-zary/carps-cups)**, **[OpenPrinting/foo2zjs](https://github.com/OpenPrinting/foo2zjs)** (GPL-2.0-or-later), **[Owl-Maintain/brlaser](https://github.com/Owl-Maintain/brlaser)**, **OpenPrinting SpliX**, **Gutenprint**, **HPLIP/HPIJS**, **epson-inkjet-printer-escpr**, **ptouch-driver**, and **dymo-cups-drivers**.
 - Companion microcontroller edition ([ESP32s3_N16R8-AirPrint](https://github.com/marion001/ESP32s3_N16R8-AirPrint)):
   - Distributed under **GNU GPL-3.0-or-later** ([LICENSE](https://github.com/marion001/ESP32s3_N16R8-AirPrint/blob/main/LICENSE)).
   - Preserves the MIT license notice of upstream **[ngxson/esp32-usb-to-airprint](https://github.com/ngxson/esp32-usb-to-airprint)** ([LICENSE.upstream-MIT](https://github.com/marion001/ESP32s3_N16R8-AirPrint/blob/main/LICENSE.upstream-MIT)).

@@ -33,6 +33,8 @@
         <button class="tab" data-tab="card" data-i18n="tabCard">ID Card</button>
         <button class="tab" data-tab="system" data-i18n="tabSystem">System &amp; OTG</button>
         <button class="tab" data-tab="logs" data-i18n="tabLogs">Logs</button>
+        <button class="tab" data-tab="security" data-i18n="tabSecurity">Password</button>
+        <button class="tab" data-tab="update" data-i18n="tabUpdate">Updates</button>
       </nav>
 
       <div class="top-status">
@@ -43,6 +45,7 @@
         <span class="pill" id="cupsPill"><span class="dot"></span>CUPS</span>
         <span class="pill" id="avahiPill"><span class="dot"></span>AirPrint</span>
         <a class="mini-link" id="cupsAdminLink" href="#" target="_blank" rel="noopener">CUPS :631 ↗</a>
+        <button type="button" class="mini-link danger" id="btnLogout" style="display:none" data-i18n="btnLogout">Sign Out</button>
       </div>
     </div>
   </header>
@@ -197,6 +200,7 @@
         <div class="card">
           <div class="card-head">
             <h2 data-i18n="jobsTitle">Print Queue &amp; History</h2>
+            <button type="button" class="btn danger" id="btnClearJobs" data-i18n="btnClearJobs">Clear All History</button>
           </div>
           <div id="jobsList" class="jobs-list">
             <div class="empty" data-i18n="noJobs">No print jobs yet.</div>
@@ -342,16 +346,16 @@
           <form id="addPrinterForm" class="stack">
             <label>
               <span data-i18n="lblQueueName">Printer Name (AirPrint / LAN, ASCII only)</span>
-              <input id="addName" required pattern="[A-Za-z0-9][A-Za-z0-9._\-]{0,63}" placeholder="e.g. Canon_LBP2900" />
+              <input type="text" id="addName" required pattern="[A-Za-z0-9][A-Za-z0-9._\-]{0,63}" placeholder="e.g. Canon_LBP2900" />
             </label>
             <label>
               <span data-i18n="lblUri">Device URI</span>
-              <input id="addUri" required placeholder="usb://Canon/LBP2900?serial=..." />
+              <input type="text" id="addUri" required placeholder="usb://Canon/LBP2900?serial=..." />
             </label>
             <label>
               <span data-i18n="lblDriverSearch">Search Driver (PPD)</span>
-              <div class="row">
-                <input id="driverQuery" data-i18n-placeholder="phDriverSearch" placeholder="e.g. LBP2900, P1102, brlaser, Gutenprint, raw…" />
+              <div class="input-row">
+                <input type="text" id="driverQuery" data-i18n-placeholder="phDriverSearch" placeholder="e.g. LBP2900, P1102, brlaser, Gutenprint, raw…" />
                 <button type="button" class="btn" id="btnSearchDriver" data-i18n="btnSearch">Search</button>
               </div>
             </label>
@@ -361,11 +365,11 @@
             </label>
             <label>
               <span data-i18n="lblDesc">Display Description</span>
-              <input id="addDesc" placeholder="e.g. Canon LBP2900 Office" />
+              <input type="text" id="addDesc" placeholder="e.g. Canon LBP2900 Office" />
             </label>
             <label>
               <span data-i18n="lblLoc">Location (Optional)</span>
-              <input id="addLoc" value="AirPrint Linux Server" />
+              <input type="text" id="addLoc" value="AirPrint Linux Server" />
             </label>
             <label class="chk"><input type="checkbox" id="addDefault" checked /> <span data-i18n="chkDefault">Set as default printer</span></label>
             <button type="submit" class="btn primary big" data-i18n="btnCreatePrinter">Add Printer &amp; Share via AirPrint</button>
@@ -453,22 +457,6 @@
       </div>
 
       <div class="card">
-        <div class="card-head">
-          <h2 data-i18n="updTitle">GitHub Online Updates (Drivers &amp; Web UI)</h2>
-          <span class="pill" id="updPill"><span class="dot"></span>GitHub</span>
-        </div>
-        <p class="muted small" data-i18n="updDesc">
-          Automatically checks <code>version.json</code> on GitHub every 12 hours to pull new printer auto-matching rules, scripts, and Web UI updates without touching your CUPS queues or settings.
-        </p>
-        <div id="updInfo" class="kv-list"></div>
-        <div class="row" style="margin-top:14px">
-          <button class="btn" id="btnCheckUpdate" data-i18n="btnCheckUpdate">Check for Updates</button>
-          <button class="btn primary" id="btnApplyUpdate" data-i18n="btnApplyUpdate">Update from GitHub Now</button>
-          <button class="btn" id="btnToggleAutoUpd">Auto-Update</button>
-        </div>
-      </div>
-
-      <div class="card">
         <div class="card-head"><h2 data-i18n="usbListTitle">Connected USB Devices (`lsusb`)</h2></div>
         <pre id="usbList" class="code-box">Loading…</pre>
       </div>
@@ -511,6 +499,82 @@
       </div>
     </section>
 
+    <!-- TAB 7: WEB UI PASSWORD -->
+    <section class="panel" id="tab-security">
+      <div class="deck-head">
+        <div>
+          <span class="kicker mono">SECURITY · WEB UI PASSWORD &amp; RECOVERY</span>
+          <h1 data-i18n="authCardTitle">Web UI Login Security</h1>
+          <p class="muted" data-i18n="authCardDesc">Protect this Web UI with a password. AirPrint (:631) and AirScan (/eSCL) continue working normally for LAN devices.</p>
+        </div>
+        <span class="pill" id="authPill"><span class="dot"></span><span id="authPillTxt">—</span></span>
+      </div>
+
+      <div class="card">
+        <form id="authConfigForm" class="auth-form auth-settings-form">
+          <label id="cfgAuthCurWrap" style="display:none">
+            <span data-i18n="lblAuthCurPw">Current Password</span>
+            <input type="password" id="cfgAuthCurPw" placeholder="••••••••" autocomplete="current-password" />
+          </label>
+          <label>
+            <span data-i18n="lblAuthNewPw">New Password (min 4 chars)</span>
+            <input type="password" id="cfgAuthNewPw" placeholder="••••••••" autocomplete="new-password" />
+          </label>
+          <label>
+            <span data-i18n="lblAuthConfPw">Confirm Password</span>
+            <input type="password" id="cfgAuthConfPw" placeholder="••••••••" autocomplete="new-password" />
+          </label>
+          <div>
+            <label class="chk"><input type="checkbox" id="chkShowCfgPw" /> <span data-i18n="chkShowPw">Show password</span></label>
+          </div>
+          <div class="row" style="margin-top:2px">
+            <button type="submit" class="btn primary" id="btnAuthSave" data-i18n="btnAuthEnable">Enable Login Password</button>
+            <button type="button" class="btn danger" id="btnAuthDisable" style="display:none" data-i18n="btnAuthDisable">Disable Login Password</button>
+          </div>
+        </form>
+
+        <div id="authRecoveryBox" class="auth-recovery" style="display:none">
+          <div class="row" style="justify-content:space-between;align-items:center">
+            <b class="small" data-i18n="lblRecoveryCode">Recovery Code (Save this in case you forget your password)</b>
+            <div class="row">
+              <button type="button" class="btn" id="btnToggleRecCode" data-i18n="btnShow">Show</button>
+              <button type="button" class="btn" id="btnCopyRecCode" data-i18n="btnCopy">Copy</button>
+              <button type="button" class="btn" id="btnRegenRecCode" data-i18n="btnRegenCode">New Code</button>
+            </div>
+          </div>
+          <code class="auth-code mono" id="cfgRecoveryCode">••••-••••-••••</code>
+        </div>
+
+        <div class="auth-cli">
+          <div class="small muted" style="margin-bottom:6px" data-i18n="authCliHint">Forgot password? View or reset directly via SSH terminal on Linux:</div>
+          <pre class="code-box" style="margin:0;max-height:none">sudo airprint-passwd show             # View current password &amp; recovery code
+sudo airprint-passwd set NEW_PASS     # Set a new password
+sudo airprint-passwd disable          # Unlock Web UI (disable password)</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 8: GITHUB ONLINE UPDATES -->
+    <section class="panel" id="tab-update">
+      <div class="deck-head">
+        <div>
+          <span class="kicker mono">OTA · GITHUB AUTO-UPDATE</span>
+          <h1 data-i18n="updTitle">GitHub Online Updates (Drivers &amp; Web UI)</h1>
+          <p class="muted" data-i18n="updDesc">Automatically checks version.json on GitHub every 12 hours to pull new printer auto-matching rules, scripts, and Web UI updates without touching your CUPS queues or settings.</p>
+        </div>
+        <span class="pill" id="updPill"><span class="dot"></span>GitHub</span>
+      </div>
+
+      <div class="card">
+        <div id="updInfo" class="kv-list"></div>
+        <div class="row" style="margin-top:14px">
+          <button class="btn" id="btnCheckUpdate" data-i18n="btnCheckUpdate">Check for Updates</button>
+          <button class="btn primary" id="btnApplyUpdate" data-i18n="btnApplyUpdate">Update from GitHub Now</button>
+          <button class="btn" id="btnToggleAutoUpd">Auto-Update</button>
+        </div>
+      </div>
+    </section>
+
     <footer class="footer">
       <span>
         <b>AIRPRINT LINUX SERVER</b> · <span data-i18n="lblVersion">Version</span>: <span class="mono" id="footVer">—</span> · code by:
@@ -547,6 +611,87 @@
         <button type="submit" class="btn primary" id="btnSaveRename" data-i18n="btnSaveRename">Save Name</button>
       </div>
     </form>
+  </div>
+
+  <div class="auth-overlay" id="authOverlay" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+    <div class="auth-card">
+      <div class="auth-top">
+        <div class="row" style="gap:10px;align-items:center">
+          <div class="mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+              <path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/>
+              <rect x="6" y="14" width="12" height="8" rx="1"/>
+            </svg>
+          </div>
+          <div>
+            <div class="brand-name" id="authTitle">AirPrint Linux Server</div>
+            <div class="muted small" data-i18n="authLoginSub">Sign in to manage printers &amp; settings</div>
+          </div>
+        </div>
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" class="lang-btn on" data-lang="en">EN</button>
+          <button type="button" class="lang-btn" data-lang="vi">VI</button>
+        </div>
+      </div>
+
+      <div id="authError" class="auth-err" style="display:none"></div>
+
+      <form id="loginForm" class="auth-form">
+        <label>
+          <span data-i18n="lblAuthPw">Password</span>
+          <input type="password" id="loginPass" placeholder="••••••••" required autocomplete="current-password" />
+        </label>
+        <label class="chk"><input type="checkbox" id="chkShowLoginPw" /> <span data-i18n="chkShowPw">Show password</span></label>
+        <button type="submit" class="btn primary" style="width:100%" id="btnLoginSubmit" data-i18n="btnSignIn">Sign In</button>
+        <div style="text-align:center">
+          <button type="button" class="link-btn" id="btnShowForgot" data-i18n="btnForgotPw">Forgot password?</button>
+        </div>
+      </form>
+
+      <div id="forgotPanel" style="display:none">
+        <form id="recoverForm" class="auth-form">
+          <p class="muted small" style="margin:0" data-i18n="forgotDesc">
+            Enter your 12-character Recovery Code to set a new password right away, or view your forgotten password via SSH command line below.
+          </p>
+          <label>
+            <span data-i18n="lblRecCodeInput">Recovery Code (e.g. ABCD-EFGH-2345)</span>
+            <input type="text" id="recCodeInput" required placeholder="XXXX-XXXX-XXXX" class="mono" />
+          </label>
+          <label>
+            <span data-i18n="lblAuthNewPw">New Password (min 4 chars)</span>
+            <input type="password" id="recNewPw" placeholder="••••••••" required autocomplete="new-password" />
+          </label>
+          <label>
+            <span data-i18n="lblAuthConfPw">Confirm Password</span>
+            <input type="password" id="recConfPw" placeholder="••••••••" required autocomplete="new-password" />
+          </label>
+          <label class="chk"><input type="checkbox" id="chkShowRecPw" /> <span data-i18n="chkShowPw">Show password</span></label>
+          <button type="submit" class="btn primary" style="width:100%" data-i18n="btnResetWithCode">Reset Password &amp; Sign In</button>
+        </form>
+
+        <div class="auth-cli" style="margin-top:14px">
+          <div class="small muted" style="margin-bottom:6px" data-i18n="forgotCliTitle">Or view / reset password via SSH command line:</div>
+          <pre class="code-box" style="margin:0;max-height:none">sudo airprint-passwd show
+sudo airprint-passwd set NEW_PASS
+sudo airprint-passwd disable</pre>
+        </div>
+
+        <div style="text-align:center;margin-top:12px">
+          <button type="button" class="link-btn" id="btnBackLogin" data-i18n="btnBackLogin">← Back to Sign In</button>
+        </div>
+      </div>
+
+      <div class="auth-footer">
+        <div>
+          <b>AIRPRINT LINUX SERVER</b> · <span data-i18n="lblVersion">Version</span>: <span class="mono" id="authVer">—</span> · code by:
+          <a href="https://www.facebook.com/TWFyaW9uMDAx" target="_blank" rel="noopener">Vũ Tuyển</a>
+          ·
+          <a href="https://github.com/marion001/AirPrint-Linux-Server" target="_blank" rel="noopener">GitHub</a>
+        </div>
+        <div class="muted" data-i18n="footerTag">CUPS + Avahi AirPrint + SANE/eSCL AirScan · Portable Linux</div>
+      </div>
+    </div>
   </div>
 
   <div id="toasts" class="toasts"></div>

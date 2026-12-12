@@ -7,7 +7,7 @@ Biến mọi bo mạch **Armbian** (TV Box Amlogic S905W/S905X/S905X3, Rockchip 
 Tích hợp trọn bộ **CUPS + Avahi AirPrint/mDNS**, **tự động nhận máy in USB Plug-and-Play (`udev`)**, **Quét tài liệu SANE + AirScan (`eSCL`) + Photocopy 1 chạm**, **kho driver mã nguồn mở đa hãng** (Canon CAPT, HP `foo2zjs`/`hpijs`, Brother `brlaser`, Samsung/Xerox `SpliX`, Epson `ESC/P-R`, `Gutenprint`, Brother `P-Touch`/`QL`, `DYMO`, `IPP Everywhere`, `Raw Queue`), **giao diện Web `Obsidian Cyber Glass` song ngữ Anh / Việt (mặc định tiếng Anh)** siêu nhẹ trên cổng `:8088` và tùy chọn **cầu nối USB Printer Gadget (`g_printer`)** cho phép **vừa in không dây Wi-Fi/AirPrint vừa cắm cáp USB in trực tiếp từ PC**.
 
 - **Phát triển & tùy biến:** [Vũ Tuyển](https://www.facebook.com/TWFyaW9uMDAx)
-- **Phiên bản:** `12/12/2026`
+- **Phiên bản:** `12/12/2026-1`
 - **Giấy phép:** GNU GPL-3.0-or-later ([LICENSE](LICENSE))
 - **Phiên bản vi điều khiển siêu gọn trên ESP32-S3 N16R8 (không cần Linux):** https://github.com/marion001/ESP32s3_N16R8-AirPrint
 
@@ -38,13 +38,15 @@ Tích hợp trọn bộ **CUPS + Avahi AirPrint/mDNS**, **tự động nhận m�
   - Quét trực tiếp từ mọi máy scan / máy in đa năng USB & mạng được **SANE** hỗ trợ (`sane-utils` + `sane-airscan`) sang **JPEG, PNG hoặc PDF** ở `75 / 150 / 300 / 600 DPI` (Màu / Thang xám / Đen trắng, mặt kính hoặc khay ADF).
   - **Photocopy 1 chạm:** quét xong tự động gửi thẳng ra máy in đích theo số bản chọn sẵn.
   - **Tích hợp máy chủ AirScan (eSCL)** tại `http://<IP-Armbian>:8088/eSCL` và phát quảng bá Avahi `_uscan._tcp` để **macOS Image Capture, Windows Scan, Mopria/iOS** tự thấy và quét không dây.
-- **Giao diện Web `Obsidian Cyber Glass` song ngữ (`EN | VI`, mặc định Tiếng Anh) trên cổng riêng `:8088`** *(không đụng `apache2:80`, `nginx:80` hay dịch vụ `:5000`)*:
-  - Kéo thả tệp **PDF, JPG, PNG, WebP, TXT** để in trực tiếp từ trình duyệt.
-  - Tùy chỉnh đầy đủ: chọn máy in, số bản in, khổ giấy (`A4`, `A5`, `A6`, `B5`, `Letter`, `Legal`, Phong bì, Tem vận đơn `100×150 mm`, Bill nhiệt `80 mm` / `58 mm`), **in 2 mặt tự động hoặc thủ công (Tất cả / Trang lẻ / Trang chẵn / Đảo ngược)**, **ghép nhiều trang (N-up 1 / 2 / 4 / 6 / 9 trang/tờ)**, hướng giấy, màu/đen trắng.
+- **Giao diện Web `Obsidian Cyber Glass` song ngữ (`EN | VI`, mặc định Tiếng Anh) trên cổng riêng `:8088`** *(đẩy trạng thái thời gian thực qua **SSE `/events`** + bộ đệm `<5 ms`; không đụng `apache2:80`, `nginx:80` hay dịch vụ `:5000`)*:
+  - Kéo thả tệp **PDF, JPG, PNG, WebP, TXT** để in trực tiếp với **29 khổ giấy chuẩn thị trường kèm kích thước `mm`** (`A4`, `A5`, `A6`, `A3`, `B5 JIS/ISO`, `B4`, `B6`, `US Letter`, `Legal`, `Folio/F4`, `Executive`, `Statement`, Ảnh `10×15` / `13×18 cm`, Bưu thiếp, Phong bì `DL/C5/C6/#10/Monarch`, Tem vận đơn `100×150 / 100×100 / 75×100 / 50×30 mm`, Bill nhiệt `K80 / K58`) — đồng thời cấu hình sẵn CUPS `ReadyPaperSizes` để điện thoại iOS/Android hiển thị đầy đủ các khổ giấy khi in AirPrint.
+  - Tùy chỉnh đầy đủ: chọn máy in, số bản in, **in 2 mặt tự động hoặc thủ công (Tất cả / Trang lẻ / Trang chẵn / Đảo ngược)**, **ghép nhiều trang (N-up 1 / 2 / 4 / 6 / 9 trang/tờ)**, hướng giấy, màu/đen trắng.
+  - **Cảnh báo lỗi phần cứng máy in trực tiếp:** Tự động phát hiện **Tắt nguồn / Rút cáp USB** qua `/sys/bus/usb/devices` cho **mọi hãng máy in USB**, phân loại chuẩn CUPS IPP `Alerts:` (Kẹt giấy, Hết giấy, Nắp máy đang mở, Thiếu hộp mực, Sắp hết mực, Lỗi lệnh in), và đọc trực tiếp cảm biến phần cứng `GetExtendedStatus` qua `libusb` lúc rảnh cho dòng **Canon CAPT** (`LBP2900/3000/3010/6000`).
+  - **Hàng đợi & Lịch sử lệnh in chi tiết:** Hiển thị rõ **tên tài liệu in** (`PDF`, `JPEG`, `Trang thử`…), dung lượng gọn (`KB`/`MB`), xếp lệnh mới nhất lên đầu và phân biệt rõ **Đang xử lý / Hoàn tất / Đã hủy / Lỗi in**.
   - **Ghép 2 mặt thẻ CCCD/CMND (`85.6 × 54 mm` chuẩn ID-1):** tải ảnh mặt trước & mặt sau, tự dàn đúng kích thước thật trên tờ A4 ngay trên trình duyệt rồi in 1 chạm.
-  - **Sao chép nhanh địa chỉ IPP** (hoạt động ổn định cả trên HTTP LAN) để thêm máy in trên Windows.
-  - Theo dõi nhiệt độ CPU, RAM, ổ đĩa, thời gian hoạt động, danh sách `lsusb`, trạng thái dịch vụ `systemd` và nhật ký trực tiếp.
-- **Tự động cập nhật trực tuyến từ GitHub (`version.json`):** Tự kiểm tra `marion001/AirPrint-Linux-Server` mỗi 12 giờ (hoặc bấm kiểm tra/cập nhật thủ công ngay trong tab **Hệ thống & OTG**) để cập nhật nhanh mã máy in mới, script và Web UI — tự kiểm tra cú pháp trước khi ghi đè và giữ nguyên toàn bộ máy in CUPS + cấu hình của bạn (`AIRPRINT_AUTO_UPDATE=1/0`).
+  - **Tab `Nhật ký (Logs)` chuyên biệt:** Xem trực tiếp `CUPS error_log`, nhật ký dịch vụ `systemd`, sự kiện USB nhân Linux (`dmesg`), bật/tắt `CUPS Debug`, tải báo cáo `.txt` và bấm **Reset USB máy in** 1 chạm.
+  - **Tab `Mật khẩu` & khôi phục dòng lệnh (`airprint-passwd`):** Bật/tắt bảo vệ Web UI chỉ cần nhập mật khẩu (có ô tích ẩn/hiện mật khẩu, băm `PBKDF2-HMAC-SHA256`, cookie `HttpOnly`, Mã khôi phục 12 ký tự và lệnh `sudo airprint-passwd show / set / disable`) — in AirPrint (`:631`) và quét AirScan (`/eSCL`) vẫn hoạt động bình thường.
+  - **Tab `Cập nhật` trực tuyến từ GitHub (`version.json`):** Tự kiểm tra `marion001/AirPrint-Linux-Server` mỗi 12 giờ (hoặc bấm kiểm tra/cập nhật ngay) để tải mã máy in mới, script và Web UI mà vẫn giữ nguyên toàn bộ máy in CUPS & cấu hình mật khẩu (`AIRPRINT_AUTO_UPDATE=1/0`).
 - **Tùy chọn vừa in Wi-Fi vừa in USB trực tiếp (`g_printer`):** Trên các bo mạch có cổng USB OTG hỗ trợ Device Mode (`/sys/class/udc/*` như TV Box Amlogic S905W, Orange Pi Zero 2W/3/PC, Raspberry Pi Zero/4), bật `airprint-usb-gadget` sẽ biến cổng OTG thành **máy in USB ảo cắm thẳng sang PC**, gom lệnh in từ USB PC và từ Wi-Fi AirPrint vào chung một hàng đợi CUPS an toàn, không tranh chấp cáp.
 
 ---
@@ -66,7 +68,7 @@ Nhờ chạy đầy đủ hệ sinh thái bộ lọc CUPS gốc trên Linux, m�
 
 | Bộ Driver | Gói / Nguồn | Giao thức | Hãng & Các dòng máy in hỗ trợ tiêu biểu |
 |---|---|---|---|
-| **Canon CAPT (`captdriver`)** | Tự biên dịch chuẩn CPU từ `mounaiban/captdriver` (`rastertocapt` + `canon-lbp.drv`) | CAPT / Hi-SCoA | **Canon Laser Shot / i-SENSYS:** `LBP2900`, `LBP2900B`, `LBP3000`, `LBP3010`, `LBP3018`, `LBP3050` *(xem mục [Tự thêm driver](#hướng-dẫn-tự-thêm-driver--phát-triển-mở-rộng))* |
+| **Canon CAPT (`captdriver`)** | Tự biên dịch chuẩn CPU từ `ValdikSS/captdriver` (nhánh `val` — hỗ trợ streaming ảnh lớn + báo lỗi kẹt giấy) + tự động vá lỗi race condition CUPS USB backend (`cups#1461` trên CUPS < 2.4.17) | CAPT / Hi-SCoA | **Canon Laser Shot / i-SENSYS:** `LBP2900`, `LBP2900B`, `LBP3000`, `LBP3010`, `LBP3018`, `LBP3050`, `LBP6000` |
 | **Canon CARPS (`carps-cups`)** | Tự biên dịch chuẩn CPU từ `ondrej-zary/carps-cups` (`rastertocarps` + PPD) | CARPS v1 (GPL-2.0) | **Canon imageCLASS / LaserBase:** `MF3110`, `MF3220`, `MF3240`, `MF5630`, `MF5650`, `MF5730`, `MF5750`, `MF5770`, `D320`, `D340`, `D383`, `PC-D320/D340` |
 | **Canon UFR II / UFRII LT (`cnrdrvcups-ufr2`)** | Gói `.deb` chính hãng Canon Linux (`arm64` / `amd64`) qua [`install-canon-ufrii.sh`](scripts/install-canon-ufrii.sh) + SANE `sane-pixma` | UFR II / UFRII LT / CARPS2 | **Canon imageCLASS / i-SENSYS:** **`MF4122` (`04a9:26a3`, quét chạy sẵn ngay qua SANE `pixma`)**, `MF4120/4140/4150`, `MF3010`, `MF4410/4450`, `MF4720`, `MF244dw`, `LBP6030`, `LBP6230dn`, `LBP151dw` |
 | **HP ZjStream / XQX / QPDL / LAVA (`foo2zjs`)** | `printer-driver-foo2zjs` | ZjStream, XQX, QPDL, LAVA, HBPL, HiPERC | **HP LaserJet:** `1000`, `1005`, `1018`, `1020`, `P1005`, `P1006`, `P1007`, `P1008`, `P1505`, `M1005`, `M1120`, **`P1102`**, **`P1102w`**, `P1566`, `P1606dn`, `M1132`, `M1212nf`, `CP1025`, `CP1025nw`, `M12a` · **Konica Minolta** `magicolor 2300/2430/2530` · **Oki** `C301/C310/C510` · **Ricoh** `SP 100/112/200` · **Lexmark** `C500` · **Xerox** `Phaser 6110/6115` |
@@ -120,7 +122,7 @@ Chỉ 1 tệp `.deb` duy nhất chạy được trên mọi máy `arm64`, `armhf
 ```bash
 # 1. Cài gói .deb dựng sẵn trong thư mục dist/
 sudo apt update
-sudo apt install -y ./dist/airprint-linux_2026.12.12_all.deb
+sudo apt install -y ./dist/airprint-linux_2026.12.12-1_all.deb
 
 # 2. (Tùy chọn) Nếu dùng Canon LBP2900/3000/3010, cài thêm captdriver:
 sudo bash /opt/airprint-linux/scripts/install-captdriver.sh
@@ -158,6 +160,19 @@ docker compose down
 | **Web UI Obsidian (`EN \| VI`)** | `http://<IP-Armbian>:8088` | Quản lý máy in, Tự nhận USB, kéo thả in nhanh, **Quét tài liệu & Photocopy 1 chạm**, ghép CCCD, tài nguyên & log |
 | **AirScan (eSCL)** | `http://<IP-Armbian>:8088/eSCL` | Máy chủ quét không dây qua Avahi `_uscan._tcp` cho macOS Image Capture, Windows Scan & Mopria |
 | **CUPS Admin gốc** | `http://<IP-Armbian>:631` | Cấu hình nâng cao CUPS, đổi thông số mặc định PPD, quản trị hàng đợi gốc |
+
+#### Tổng quan 8 Tab trên giao diện Web UI (`:8088`)
+
+| Tab | Chức năng chính |
+|---|---|
+| **Máy in** | Thẻ máy in trực tiếp qua SSE (`/events`), cảnh báo lỗi phần cứng/rút USB, In trang thử, Đổi tên, Chép IPP, In nhanh 29 khổ giấy kèm `mm`, Lịch sử lệnh in rõ tên tệp mới nhất lên đầu |
+| **Quét & Photo** | Quét tài liệu SANE (JPEG/PNG/PDF, 75–600 DPI), thư viện ảnh đã quét, Photocopy 1 chạm, địa chỉ AirScan `/eSCL` |
+| **Thêm máy in** | Dò thủ công máy in USB/LAN (`lpinfo`), tìm kiếm chọn nhanh trong kho 5.413+ driver PPD |
+| **Ghép CCCD** | Ghép 2 mặt CCCD/CMND (`85.6 × 54 mm`) đúng tỷ lệ thật trên khổ A4 ngay trên trình duyệt |
+| **Hệ thống & OTG** | Theo dõi CPU/RAM/ổ đĩa, trạng thái dịch vụ `systemd`, bật/tắt tự nhận USB, cầu nối USB OTG (`g_printer`) & danh sách `lsusb` |
+| **Nhật ký (Logs)** | Đọc trực tiếp `CUPS error_log`, nhật ký `systemd`, USB nhân Linux (`dmesg`), bật/tắt `CUPS Debug`, tải báo cáo `.txt`, nút **Reset USB máy in** 1 chạm |
+| **Mật khẩu** | Bật/đổi/tắt khóa Web UI chỉ cần mật khẩu (có ô tích ẩn/hiện & nút **Đăng xuất** màu đỏ trên thanh đầu trang), Mã khôi phục 12 ký tự & hướng dẫn lệnh `airprint-passwd` |
+| **Cập nhật** | Kiểm tra `version.json` trên GitHub, xem ghi chú bản mới, bật/tắt tự động kiểm tra 12 giờ & cập nhật trực tuyến 1 chạm |
 
 ### 2. Tự nhận máy in USB (Plug & Play) hoặc thêm thủ công
 
@@ -319,6 +334,28 @@ if "myprinter" in hay and "mybrand" in query.lower():
 
 ---
 
+## Bảo mật mật khẩu Web UI & Khôi phục khi quên mật khẩu
+
+Mặc định sau khi cài, giao diện Web UI ở cổng `:8088` mở tự do trong mạng LAN để tiện thiết lập ban đầu. Bạn có thể bật khóa mật khẩu bất kỳ lúc nào:
+
+1. Mở tab **`Mật khẩu`** trên Web UI, nhập mật khẩu mới (tối thiểu 4 ký tự, có ô tích **Hiện mật khẩu**) rồi bấm **Bật mật khẩu đăng nhập**.
+2. Lưu lại **Mã khôi phục 12 ký tự** (`XXXX-XXXX-XXXX`) hiển thị ngay bên dưới.
+3. **In qua AirPrint (`:631`) và quét AirScan (`/eSCL`) vẫn hoạt động bình thường**, không bị ảnh hưởng khi bật mật khẩu Web UI.
+
+### Quên mật khẩu Web UI thì lấy lại thế nào?
+- **Cách 1 — Đặt lại ngay trên trình duyệt:** Bấm **Quên mật khẩu?** ở màn hình đăng nhập, nhập **Mã khôi phục 12 ký tự** để đặt mật khẩu mới và vào thẳng giao diện.
+- **Cách 2 — Xem lại mật khẩu hoặc mở khóa bằng dòng lệnh SSH trên Linux (`airprint-passwd`):**
+  ```bash
+  sudo airprint-passwd show              # Xem lại mật khẩu hiện tại & mã khôi phục
+  sudo airprint-passwd set MatKhauMoi    # Đặt lại mật khẩu mới & bật bảo vệ
+  sudo airprint-passwd disable           # Tắt ngay mật khẩu (mở khóa Web UI)
+  sudo airprint-passwd enable            # Bật lại mật khẩu đăng nhập
+  sudo airprint-passwd regen-code        # Tạo mã khôi phục mới
+  ```
+  *(Cấu hình mật khẩu lưu tại `/etc/airprint-linux/auth.json` với quyền `0600 root:root`, không bị mất khi cập nhật trực tuyến từ GitHub.)*
+
+---
+
 ## Cấu trúc thư mục dự án
 
 ```text
@@ -331,13 +368,14 @@ AirPrint-Linux-Server/
 ├── install.sh                       # Bộ cài 1 lệnh đa nền tảng
 ├── uninstall.sh                     # Trình gỡ cài đặt sạch
 ├── app/
-│   ├── airprint_server.py           # Máy chủ HTTP/REST API & Web UI (Python 3 chuẩn)
+│   ├── airprint_server.py           # Máy chủ HTTP/REST/SSE (/events) & bảo mật Web UI (Python 3 chuẩn)
 │   ├── usb_gadget_daemon.py         # Dịch vụ cầu nối /dev/g_printer0 → CUPS lp
-│   └── static/                      # Giao diện Obsidian Cyber Glass (index.html, style.css, app.js)
+│   └── static/                      # Giao diện Obsidian Cyber Glass (index.html, style.css, app.js, favicon.svg)
 ├── scripts/
-│   ├── configure-cups.sh            # Mở CUPS mạng LAN :631, chia sẻ AirPrint & Avahi eSCL
+│   ├── configure-cups.sh            # Mở CUPS LAN :631, ReadyPaperSizes, AirPrint & Avahi eSCL
+│   ├── airprint-passwd.py           # Công cụ dòng lệnh (airprint-passwd) xem/đổi/tắt mật khẩu Web UI
 │   ├── auto-add-usb-printer.py      # Tự nhận USB Plug-and-Play & chọn PPD thông minh
-│   ├── install-captdriver.sh        # Tự biên dịch Canon CAPT (rastertocapt + PPD)
+│   ├── install-captdriver.sh        # Tự biên dịch ValdikSS/captdriver (val) + vá CUPS USB race condition
 │   ├── install-carps.sh             # Tự biên dịch Canon CARPS (rastertocarps + PPD)
 │   ├── install-canon-ufrii.sh       # Trợ lý cài driver chính hãng Canon UFR II / UFRII LT (MF4122, LBP6030...)
 │   ├── self-update.py               # Bộ tự cập nhật từ GitHub (đọc version.json & kiểm tra trước khi áp dụng)
@@ -361,7 +399,7 @@ AirPrint-Linux-Server/
 ## Bản quyền & nguồn tham khảo
 
 - Phân phối theo giấy phép **GNU GPL-3.0-or-later** ([LICENSE](LICENSE)).
-- Dựa trên hệ sinh thái in & quét mã nguồn mở Linux: **OpenPrinting CUPS**, **Avahi**, **SANE (`sane-backends` / `sane-airscan`)**, **[mounaiban/captdriver](https://github.com/mounaiban/captdriver)**, **[ondrej-zary/carps-cups](https://github.com/ondrej-zary/carps-cups)**, **[OpenPrinting/foo2zjs](https://github.com/OpenPrinting/foo2zjs)** (GPL-2.0-or-later), **[Owl-Maintain/brlaser](https://github.com/Owl-Maintain/brlaser)**, **OpenPrinting SpliX**, **Gutenprint**, **HPLIP/HPIJS**, **epson-inkjet-printer-escpr**, **ptouch-driver**, **dymo-cups-drivers**.
+- Dựa trên hệ sinh thái in & quét mã nguồn mở Linux: **OpenPrinting CUPS**, **Avahi**, **SANE (`sane-backends` / `sane-airscan`)**, **[ValdikSS/captdriver](https://github.com/ValdikSS/captdriver/tree/val)** / **[mounaiban/captdriver](https://github.com/mounaiban/captdriver)**, **[ondrej-zary/carps-cups](https://github.com/ondrej-zary/carps-cups)**, **[OpenPrinting/foo2zjs](https://github.com/OpenPrinting/foo2zjs)** (GPL-2.0-or-later), **[Owl-Maintain/brlaser](https://github.com/Owl-Maintain/brlaser)**, **OpenPrinting SpliX**, **Gutenprint**, **HPLIP/HPIJS**, **epson-inkjet-printer-escpr**, **ptouch-driver**, **dymo-cups-drivers**.
 - Phiên bản vi điều khiển chị em ([ESP32s3_N16R8-AirPrint](https://github.com/marion001/ESP32s3_N16R8-AirPrint)):
   - Firmware tổng hợp phân phối theo giấy phép **GNU GPL-3.0-or-later** ([LICENSE](https://github.com/marion001/ESP32s3_N16R8-AirPrint/blob/main/LICENSE)).
   - Giữ nguyên thông báo bản quyền MIT của dự án nền tảng **[ngxson/esp32-usb-to-airprint](https://github.com/ngxson/esp32-usb-to-airprint)** ([LICENSE.upstream-MIT](https://github.com/marion001/ESP32s3_N16R8-AirPrint/blob/main/LICENSE.upstream-MIT)).

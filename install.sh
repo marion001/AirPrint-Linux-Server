@@ -70,6 +70,7 @@ cp -rf "${SRC_DIR}/scripts" "${INSTALL_DIR}/"
 cp -f "${SRC_DIR}/VERSION" "${INSTALL_DIR}/VERSION"
 chmod +x "${INSTALL_DIR}/app/airprint_server.py" "${INSTALL_DIR}/app/usb_gadget_daemon.py"
 chmod +x "${INSTALL_DIR}/scripts/"*.sh "${INSTALL_DIR}/scripts/"*.py
+ln -sf "${INSTALL_DIR}/scripts/airprint-passwd.py" /usr/local/bin/airprint-passwd
 
 if [[ -f "${SRC_DIR}/udev/99-airprint-usb-autopnp.rules" ]]; then
   mkdir -p /etc/udev/rules.d
