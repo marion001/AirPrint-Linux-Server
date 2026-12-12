@@ -652,6 +652,7 @@ def list_printers() -> list[dict]:
 # Multi-Printer RAW TCP 9100+ (JetDirect / AppSocket) -> CUPS Spooler Bridge
 # ---------------------------------------------------------------------------
 AVAHI_RAW9100_SERVICE = Path("/etc/avahi/services/airprint-raw9100.service")
+RAW9100_PORTS_FILE = Path(os.environ.get("AIRPRINT_RAW9100_PORTS_FILE", "/var/lib/airprint-linux/raw9100_ports.json"))
 
 
 def is_raw9100_enabled() -> bool:
@@ -659,7 +660,7 @@ def is_raw9100_enabled() -> bool:
 
 
 class Raw9100Manager:
-    """Listens on TCP 9100, 9101, ... (one port per CUPS printer, default = 9100)
+    """Listens on TCP 9100, 9101, ... (one pinned port per CUPS printer)
     and spools incoming jobs cleanly through CUPS (zero USB lock conflict)."""
 
     MAX_PORTS = 16
@@ -671,7 +672,54 @@ class Raw9100Manager:
         self._servers: dict[int, socket.socket] = {}
         self._port_target: dict[int, str] = {}
         self._printer_port: dict[str, int] = {}
+        self._pinned: dict[str, int] = self._load_pinned()
         self._avahi_sig = ""
+
+    def _load_pinned(self) -> dict[str, int]:
+        try:
+            if not RAW9100_PORTS_FILE.is_file():
+                return {}
+            data = json.loads(RAW9100_PORTS_FILE.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                return {}
+            out: dict[str, int] = {}
+            used_ports: set[int] = set()
+            lo, hi = RAW9100_BASE_PORT, RAW9100_BASE_PORT + self.MAX_PORTS - 1
+            for k, v in data.items():
+                if isinstance(k, str) and RE_PRINTER.match(k) and isinstance(v, int) and lo <= v <= hi and v not in used_ports:
+                    out[k] = v
+                    used_ports.add(v)
+            return out
+        except Exception:
+            return {}
+
+    def _save_pinned_locked(self) -> None:
+        try:
+            RAW9100_PORTS_FILE.parent.mkdir(parents=True, exist_ok=True)
+            tmp = RAW9100_PORTS_FILE.with_suffix(".tmp")
+            tmp.write_text(json.dumps(self._pinned, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+            tmp.replace(RAW9100_PORTS_FILE)
+        except OSError:
+            pass
+
+    def rename_printer(self, old_name: str, new_name: str) -> None:
+        if not old_name or not new_name or old_name == new_name:
+            return
+        with self._lock:
+            port = self._pinned.pop(old_name, None)
+            if port is not None:
+                self._pinned[new_name] = port
+                if self._port_target.get(port) == old_name:
+                    self._port_target[port] = new_name
+                self._save_pinned_locked()
+
+    def forget_printer(self, name: str) -> None:
+        if not name:
+            return
+        with self._lock:
+            if name in self._pinned:
+                self._pinned.pop(name, None)
+                self._save_pinned_locked()
 
     def get_map(self) -> dict[str, int]:
         with self._lock:
@@ -735,19 +783,34 @@ class Raw9100Manager:
             self._update_avahi([])
             return {}
 
-        # Default printer always takes base port 9100; others follow deterministically by name.
+        # Preserve pinned ports for known printers so ports never jump on Windows/POS;
+        # assign lowest free port (default printer first -> 9100) for newly added printers.
         ordered = sorted(printers, key=lambda x: (0 if x.get("default") else 1, str(x.get("name") or "").lower()))
         desired: dict[int, tuple[str, str]] = {}
-        for idx, p in enumerate(ordered[: self.MAX_PORTS]):
-            name = str(p.get("name") or "")
-            if not name or not RE_PRINTER.match(name):
-                continue
-            port = RAW9100_BASE_PORT + idx
-            desired[port] = (name, str(p.get("description") or name))
-
         to_close: list[socket.socket] = []
         avahi_entries: list[tuple[int, str, str]] = []
         with self._lock:
+            pinned_changed = False
+            lo, hi = RAW9100_BASE_PORT, RAW9100_BASE_PORT + self.MAX_PORTS - 1
+            taken: set[int] = set(self._pinned.values())
+            for p in ordered:
+                name = str(p.get("name") or "")
+                if not name or not RE_PRINTER.match(name):
+                    continue
+                port = self._pinned.get(name)
+                if port is None or port < lo or port > hi:
+                    free_port = next((cand for cand in range(lo, hi + 1) if cand not in taken), None)
+                    if free_port is None:
+                        continue
+                    port = free_port
+                    self._pinned[name] = port
+                    taken.add(port)
+                    pinned_changed = True
+                if port not in desired:
+                    desired[port] = (name, str(p.get("description") or name))
+            if pinned_changed:
+                self._save_pinned_locked()
+
             for port in list(self._servers.keys()):
                 if port not in desired:
                     to_close.append(self._servers.pop(port))
@@ -2420,6 +2483,7 @@ class AirPrintHandler(BaseHTTPRequestHandler):
             run_cmd(["cupsaccept", new_name], timeout=5)
             if current.get("default"):
                 run_cmd(["lpadmin", "-d", new_name], timeout=5)
+            RAW9100.rename_printer(old_name, new_name)
             run_cmd(["lpadmin", "-x", old_name], timeout=10)
             self.send_json({"ok": True, "name": new_name, "description": desc, "location": location})
         finally:
@@ -2447,6 +2511,8 @@ class AirPrintHandler(BaseHTTPRequestHandler):
             rc, _, err = run_cmd(["cancel", "-a", name], timeout=8)
         elif action == "delete":
             rc, _, err = run_cmd(["lpadmin", "-x", name], timeout=8)
+            if rc == 0:
+                RAW9100.forget_printer(name)
         elif action == "test":
             test_pdf = "/usr/share/cups/data/testprint"
             if Path(test_pdf).exists():
