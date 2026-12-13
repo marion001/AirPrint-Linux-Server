@@ -264,6 +264,7 @@ h2 { margin: 0; font-size: 1.05rem; color: #f8fafc; }
 }
 .p-alert.err { background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(248, 113, 113, 0.42); color: #fecaca; }
 .p-alert.warn { background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(251, 191, 36, 0.4); color: #fde68a; }
+.p-alert.info { background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.35); color: #bae6fd; }
 .p-alert code { font-size: 0.72rem; opacity: 0.85; }
 .p-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .p-name { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 700; font-size: 1.04rem; line-height: 1.3; word-break: break-word; }

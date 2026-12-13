@@ -329,6 +329,24 @@ def _get_libusb() -> ctypes.CDLL | None:
     return None
 
 
+def decode_capt_hardware_status(payload: bytes) -> dict | None:
+    bas, cnt, pap = payload[0], payload[9], payload[10]
+    eng = int.from_bytes(payload[12:14], "little")
+    raw = f"Bas=0x{bas:02X} Pap=0x{pap:02X} Cnt=0x{cnt:02X} Eng=0x{eng:04X}"
+    for mask, code in ((0x0100, "paper_jam"), (0x4000, "cover_open"),
+                       (0x2000, "no_cartridge"), (0x0002, "service_error")):
+        if eng & mask:
+            return {"code": code, "level": "err", "raw": raw}
+    if pap == 0 or cnt & 0x40:
+        return {"code": "out_of_paper", "level": "err", "raw": raw}
+    # This reply reports FREE and OFFLINE together, with paper and no engine error.
+    if bas == 0x31 and pap == 0x80 and cnt == 0 and eng == 0:
+        return {"code": "capt_idle_offline", "level": "info", "raw": raw}
+    if bas & 0x12:
+        return {"code": "offline", "level": "warn", "raw": raw}
+    return None
+
+
 def probe_capt_hardware_status(uri: str) -> dict | None:
     """Read-only Canon CAPT GetExtendedStatus probe via libusb when printer is idle.
 
@@ -404,26 +422,7 @@ def probe_capt_hardware_status(uri: str) -> dict | None:
                                     break
 
                         if len(resp) >= 24 and resp[0] == 0xA8 and resp[1] == 0xA0:
-                            b = resp[4:]  # payload starts at byte 4
-                            bas = b[0]
-                            cnt = b[9]
-                            pap = b[10]
-                            eng = b[12] | (b[13] << 8)
-                            raw_info = f"Bas=0x{bas:02X} Pap=0x{pap:02X} Cnt=0x{cnt:02X} Eng=0x{eng:04X}"
-                            if eng & 0x0100:
-                                result = {"code": "paper_jam", "level": "err", "raw": raw_info}
-                            elif eng & 0x4000:
-                                result = {"code": "cover_open", "level": "err", "raw": raw_info}
-                            elif eng & 0x2000:
-                                result = {"code": "no_cartridge", "level": "err", "raw": raw_info}
-                            elif eng & 0x0002:
-                                result = {"code": "service_error", "level": "err", "raw": raw_info}
-                            elif pap == 0x00 or (cnt & 0x40):
-                                result = {"code": "out_of_paper", "level": "err", "raw": raw_info}
-                            elif (bas & 0x10) or (bas & 0x02):
-                                result = {"code": "offline", "level": "warn", "raw": raw_info}
-                            else:
-                                result = None
+                            result = decode_capt_hardware_status(resp[4:])
                 finally:
                     if claimed:
                         lib.libusb_release_interface(dev, 0)
@@ -487,7 +486,7 @@ def check_usb_printer_connected(uri: str, usb_devs: list[dict] | None) -> bool |
         return None
     parsed = urlparse(uri)
     qs = parse_qs(parsed.query)
-    serial = unquote((qs.get("serial") or [""])[0]).strip().lower()
+    serial = (qs.get("serial") or [""])[0].strip().lower()
     if serial:
         return any(d["serial"] == serial for d in usb_devs if d["serial"])
 
@@ -519,6 +518,8 @@ def classify_printer_alert(p: dict, usb_devs: list[dict] | None = None) -> dict 
     if p.get("state") != "processing":
         usb_ok = check_usb_printer_connected(uri, usb_devs)
         if usb_ok is False:
+            with _CAPT_PROBE_LOCK:
+                _CAPT_PROBE_CACHE.pop(uri, None)
             return {"code": "disconnected", "level": "warn", "raw": "USB offline"}
 
     alerts_str = " ".join(p.get("alerts") or []).lower()
@@ -638,7 +639,9 @@ def list_printers() -> list[dict]:
     # Attach live IPP URL, RAW TCP 9100+ port, and hardware/USB/CUPS alert classification
     ip = get_primary_ip()
     usb_devs = _scan_sysfs_usb_devices()
-    raw_ports = RAW9100.sync(printers)
+    # Only reconcile reservations when CUPS confirms its complete queue list.
+    raw_ports = (RAW9100.sync(printers, prune_missing=True)
+                 if rc_v == 0 else RAW9100.get_map())
     for p in printers:
         p["ipp_url"] = f"http://{ip}:631/printers/{p['name']}"
         rport = raw_ports.get(p["name"])
@@ -777,7 +780,14 @@ class Raw9100Manager:
         except OSError:
             pass
 
-    def sync(self, printers: list[dict]) -> dict[str, int]:
+    def sync(self, printers: list[dict], *, prune_missing: bool = False) -> dict[str, int]:
+        if prune_missing:
+            names = {p["name"] for p in printers}
+            with self._lock:
+                retained = {name: port for name, port in self._pinned.items() if name in names}
+                if retained != self._pinned:
+                    self._pinned = retained
+                    self._save_pinned_locked()
         if not is_raw9100_enabled():
             self.stop_all()
             self._update_avahi([])
@@ -871,83 +881,56 @@ class Raw9100Manager:
                 continue
             except OSError:
                 break
+            with self._lock:
+                printer = self._port_target.get(port) if self._servers.get(port) is sock else None
+            if not printer:
+                conn.close()
+                continue
             threading.Thread(
                 target=self._handle_client,
-                args=(conn, addr, port),
+                args=(conn, addr, port, printer),
                 name=f"raw9100-job-{port}",
                 daemon=True,
             ).start()
 
-    def _handle_client(self, conn: socket.socket, addr: tuple, port: int) -> None:
+    def _handle_client(self, conn: socket.socket, addr: tuple, port: int, printer: str) -> None:
         peer_ip = addr[0] if addr else "unknown"
-        with self._lock:
-            printer = self._port_target.get(port, "")
-        if not printer or not RE_PRINTER.match(printer):
-            try:
-                conn.close()
-            except OSError:
-                pass
-            return
-
         max_bytes = max(MAX_UPLOAD_BYTES, 256 * 1024 * 1024)
-        proc: subprocess.Popen | None = None
         total = 0
-        mode = "raw"
         try:
-            conn.settimeout(self.IDLE_TIMEOUT_S)
-            first = conn.recv(self.CHUNK_SIZE)
-            if not first:
-                # Empty TCP probe / Windows port check: ignore without creating a ghost CUPS job
-                return
+            with conn, tempfile.TemporaryFile() as spool:
+                conn.settimeout(self.IDLE_TIMEOUT_S)
+                while True:
+                    try:
+                        chunk = conn.recv(self.CHUNK_SIZE)
+                    except socket.timeout:
+                        break
+                    if not chunk:
+                        break
+                    total += len(chunk)
+                    if total > max_bytes:
+                        print(f"RAW TCP :{port}: discarded job over {max_bytes} bytes from {peer_ip}", flush=True)
+                        return
+                    spool.write(chunk)
+                if not total:
+                    return
 
-            # Auto-render PDF through CUPS filters (works even on Canon CAPT/GDI),
-            # pass all native printer languages (PCL/PS/TSPL/ZPL/ESC-POS/brlaser/ZjStream) raw.
-            is_pdf = first.lstrip().startswith(b"%PDF-")
-            mode = "pdf" if is_pdf else "raw"
-            cmd = ["lp", "-d", printer, "-t", f"RAW-{port} ({peer_ip})"]
-            if not is_pdf:
-                cmd.extend(["-o", "raw"])
-            proc = subprocess.Popen(
-                cmd,
-                stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-            )
-            assert proc.stdin is not None
-            proc.stdin.write(first)
-            total += len(first)
-
-            while total < max_bytes:
-                try:
-                    chunk = conn.recv(self.CHUNK_SIZE)
-                except socket.timeout:
-                    break
-                if not chunk:
-                    break
-                proc.stdin.write(chunk)
-                total += len(chunk)
-
-            proc.stdin.close()
-            out, err = proc.communicate(timeout=30)
-            out_s = (out or b"").decode("utf-8", "ignore").strip()
-            err_s = (err or b"").decode("utf-8", "ignore").strip()
-            print(
-                f"RAW TCP :{port} -> {printer} ({peer_ip}, {total} B, {mode}, rc={proc.returncode}) {out_s or err_s}",
-                flush=True,
-            )
-            trigger_state_refresh()
-        except Exception as exc:
+                spool.seek(0)
+                is_pdf = spool.read(1024).lstrip().startswith(b"%PDF-")
+                spool.seek(0)
+                mode = "pdf" if is_pdf else "raw"
+                cmd = ["lp", "-d", printer, "-t", f"RAW-{port} ({peer_ip})"]
+                if not is_pdf:
+                    cmd.extend(["-o", "raw"])
+                proc = subprocess.run(cmd, stdin=spool, capture_output=True, timeout=30)
+                status = (proc.stderr or proc.stdout).decode("utf-8", "replace").strip()
+                print(
+                    f"RAW TCP :{port} -> {printer} ({peer_ip}, {total} B, {mode}, rc={proc.returncode}) {status}",
+                    flush=True,
+                )
+                trigger_state_refresh()
+        except (OSError, subprocess.SubprocessError) as exc:
             print(f"RAW TCP :{port} -> {printer} error ({peer_ip}, {total} B): {exc}", flush=True)
-            if proc and proc.poll() is None:
-                try:
-                    proc.kill()
-                except OSError:
-                    pass
-        finally:
-            try:
-                conn.close()
-            except OSError:
-                pass
 
 
 RAW9100 = Raw9100Manager()
@@ -1079,46 +1062,56 @@ def _auth_gen_recovery() -> str:
     return "-".join("".join(secrets.choice(alphabet) for _ in range(4)) for _ in range(3))
 
 
-def _auth_load() -> tuple[dict, float]:
+def _auth_load(*, migrate: bool = False) -> tuple[dict, float]:
     default = {
         "enabled": False,
         "username": "admin",
         "password_hash": "",
-        "password_plain": "",
         "recovery_code": "",
         "updated_at": "",
     }
-    if not AUTH_FILE.is_file():
-        return default, 0.0
     try:
-        st = AUTH_FILE.stat()
-        data = json.loads(AUTH_FILE.read_text("utf-8"))
-        if isinstance(data, dict):
-            default.update(data)
-        return default, st.st_mtime
-    except Exception:
-        return default, 0.0
+        with AUTH_FILE.open(encoding="utf-8") as source:
+            data = json.load(source)
+            mtime = os.fstat(source.fileno()).st_mtime
+        if (not isinstance(data, dict) or type(data.get("enabled")) is not bool
+                or any(not isinstance(data.get(key, ""), str) for key in
+                       ("username", "password_hash", "recovery_code", "updated_at"))):
+            raise ValueError("Invalid authentication settings")
+    except FileNotFoundError:
+        if not AUTH_FILE.is_symlink():
+            return default, 0.0
+        return {**default, "enabled": True, "config_error": True}, 0.0
+    except (OSError, ValueError):
+        return {**default, "enabled": True, "config_error": True}, 0.0
+
+    had_plain_password = "password_plain" in data
+    data.pop("password_plain", None)
+    default.update({key: data[key] for key in default.keys() & data.keys()})
+    if migrate and had_plain_password:
+        mtime = _auth_save(default)
+    return default, mtime
 
 
 def _auth_save(data: dict) -> float:
+    data.pop("password_plain", None)
     AUTH_FILE.parent.mkdir(parents=True, exist_ok=True)
     try:
         os.chmod(AUTH_FILE.parent, 0o700)
     except OSError:
         pass
     data["updated_at"] = time.strftime("%Y-%m-%d %H:%M:%S %z")
-    tmp = AUTH_FILE.with_suffix(".tmp")
-    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2, ensure_ascii=False)
-        f.write("\n")
-    os.chmod(str(tmp), 0o600)
-    os.replace(str(tmp), str(AUTH_FILE))
-    os.chmod(str(AUTH_FILE), 0o600)
+    fd, tmp = tempfile.mkstemp(prefix=".auth-", dir=AUTH_FILE.parent)
     try:
-        return AUTH_FILE.stat().st_mtime
-    except OSError:
-        return time.time()
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+            f.write("\n")
+            f.flush()
+            mtime = os.fstat(f.fileno()).st_mtime
+        os.replace(tmp, AUTH_FILE)
+    finally:
+        Path(tmp).unlink(missing_ok=True)
+    return mtime
 
 
 def _auth_rate_limited(ip: str) -> bool:
@@ -1154,6 +1147,8 @@ def _auth_create_session(username: str, mtime: float) -> str:
 
 def _auth_check_token(tok: str) -> bool:
     cfg, mtime = _auth_load()
+    if cfg.get("config_error"):
+        return False
     if not cfg.get("enabled"):
         return True
     if not tok:
@@ -1624,6 +1619,25 @@ def run_auto_pnp(force: bool = True, delay: float = 0.0) -> dict:
     return {"ok": rc == 0, "added": [], "error": err.strip() if rc != 0 else ""}
 
 
+def usb_autopnp_loop() -> None:
+    """Recheck USB on topology changes, including in containers without udev."""
+    last_devices = None
+    attempts = 2
+    while True:
+        devices = _scan_sysfs_usb_devices()
+        if devices is not None and devices != last_devices:
+            last_devices = devices
+            attempts = 2
+        if read_env_flag("AIRPRINT_AUTO_ADD", "1") in ("0", "false", "no", "off"):
+            attempts = 2
+        elif attempts:
+            result = run_auto_pnp(force=False)
+            attempts -= 1
+            if result.get("added"):
+                trigger_state_refresh()
+        time.sleep(5)
+
+
 def run_self_update(apply: bool = False, force: bool = False) -> dict:
     script = SCRIPTS_DIR / "self-update.py"
     if not script.is_file():
@@ -2016,6 +2030,9 @@ class AirPrintHandler(BaseHTTPRequestHandler):
             self.send_json({"error": "Too many failed login attempts. Try again in 5 minutes."}, 429)
             return
         cfg, mtime = _auth_load()
+        if cfg.get("config_error"):
+            self.send_json({"error": "Invalid authentication settings. Reset with sudo airprint-passwd set."}, 503)
+            return
         if not cfg.get("enabled"):
             self.send_json({"ok": True, "enabled": False})
             return
@@ -2058,7 +2075,6 @@ class AirPrintHandler(BaseHTTPRequestHandler):
             return
         _auth_clear_fail(ip)
         cfg["password_hash"] = _auth_hash_pw(new_pw)
-        cfg["password_plain"] = new_pw
         cfg["recovery_code"] = _auth_gen_recovery()
         cfg["enabled"] = True
         new_mtime = _auth_save(cfg)
@@ -2088,7 +2104,6 @@ class AirPrintHandler(BaseHTTPRequestHandler):
                     self.send_json({"error": "Password must be at least 4 characters"}, 400)
                     return
                 cfg["password_hash"] = _auth_hash_pw(new_pw)
-                cfg["password_plain"] = new_pw
             elif not cfg.get("password_hash"):
                 self.send_json({"error": "Please set a password (minimum 4 characters)"}, 400)
                 return
@@ -2114,7 +2129,6 @@ class AirPrintHandler(BaseHTTPRequestHandler):
                 return
             cfg["username"] = username
             cfg["password_hash"] = _auth_hash_pw(new_pw)
-            cfg["password_plain"] = new_pw
             if not cfg.get("recovery_code"):
                 cfg["recovery_code"] = _auth_gen_recovery()
             cfg["enabled"] = True
@@ -2620,9 +2634,11 @@ class AirPrintHTTPServer(ThreadingHTTPServer):
 
 
 def main() -> None:
-    # Run one non-blocking USB Plug-and-Play check on startup (handles printers plugged in before boot & Docker)
-    if read_env_flag("AIRPRINT_AUTO_ADD", "1") not in ("0", "false", "no", "off"):
-        threading.Thread(target=lambda: run_auto_pnp(force=False, delay=2.0), daemon=True).start()
+    try:
+        _auth_load(migrate=True)
+    except OSError as exc:
+        print(f"[auth] Could not remove legacy plaintext password: {exc}", file=sys.stderr, flush=True)
+    threading.Thread(target=usb_autopnp_loop, daemon=True).start()
     threading.Thread(target=state_poller_loop, daemon=True).start()
     threading.Thread(target=update_watcher_loop, daemon=True).start()
     server = AirPrintHTTPServer((HOST, PORT), AirPrintHandler)

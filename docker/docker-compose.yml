@@ -13,7 +13,11 @@ services:
       - /dev/bus/usb:/dev/bus/usb
       - cups_config:/etc/cups
       - cups_spool:/var/spool/cups
+      - airprint_config:/etc/airprint-linux
+      - airprint_data:/var/lib/airprint-linux
 
 volumes:
   cups_config:
   cups_spool:
+  airprint_config:
+  airprint_data:

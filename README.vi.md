@@ -7,7 +7,7 @@ Biến mọi bo mạch **Armbian** (TV Box Amlogic S905W/S905X/S905X3, Rockchip 
 Tích hợp trọn bộ **CUPS + Avahi AirPrint/mDNS**, **tự động nhận máy in USB Plug-and-Play (`udev`)**, **Quét tài liệu SANE + AirScan (`eSCL`) + Photocopy 1 chạm**, **kho driver mã nguồn mở đa hãng** (Canon CAPT, HP `foo2zjs`/`hpijs`, Brother `brlaser`, Samsung/Xerox `SpliX`, Epson `ESC/P-R`, `Gutenprint`, Brother `P-Touch`/`QL`, `DYMO`, `IPP Everywhere`, `Raw Queue`), **giao diện Web `Obsidian Cyber Glass` song ngữ Anh / Việt (mặc định tiếng Anh)** siêu nhẹ trên cổng `:8088` và tùy chọn **cầu nối USB Printer Gadget (`g_printer`)** cho phép **vừa in không dây Wi-Fi/AirPrint vừa cắm cáp USB in trực tiếp từ PC**.
 
 - **Phát triển & tùy biến:** [Vũ Tuyển](https://www.facebook.com/TWFyaW9uMDAx)
-- **Phiên bản:** `12/12/2026-2`
+- **Phiên bản:** `13/12/2026-1`
 - **Giấy phép:** GNU GPL-3.0-or-later ([LICENSE](LICENSE))
 - **Phiên bản vi điều khiển siêu gọn trên ESP32-S3 N16R8 (không cần Linux):** https://github.com/marion001/ESP32s3_N16R8-AirPrint
 
@@ -123,7 +123,7 @@ Chỉ 1 tệp `.deb` duy nhất chạy được trên mọi máy `arm64`, `armhf
 ```bash
 # 1. Cài gói .deb dựng sẵn trong thư mục dist/
 sudo apt update
-sudo apt install -y ./dist/airprint-linux_2026.12.12-1_all.deb
+sudo apt install -y ./dist/airprint-linux_2026.12.13-1_all.deb
 
 # 2. (Tùy chọn) Nếu dùng Canon LBP2900/3000/3010, cài thêm captdriver:
 sudo bash /opt/airprint-linux/scripts/install-captdriver.sh
@@ -347,8 +347,8 @@ Mặc định sau khi cài, giao diện Web UI ở cổng `:8088` mở tự do t
 - **Cách 1 — Đặt lại ngay trên trình duyệt:** Bấm **Quên mật khẩu?** ở màn hình đăng nhập, nhập **Mã khôi phục 12 ký tự** để đặt mật khẩu mới và vào thẳng giao diện.
 - **Cách 2 — Xem lại mật khẩu hoặc mở khóa bằng dòng lệnh SSH trên Linux (`airprint-passwd`):**
   ```bash
-  sudo airprint-passwd show              # Xem lại mật khẩu hiện tại & mã khôi phục
-  sudo airprint-passwd set MatKhauMoi    # Đặt lại mật khẩu mới & bật bảo vệ
+  sudo airprint-passwd show              # Xem trạng thái đăng nhập và mã khôi phục
+  sudo airprint-passwd set              # Nhập mật khẩu mới và bật bảo vệ
   sudo airprint-passwd disable           # Tắt ngay mật khẩu (mở khóa Web UI)
   sudo airprint-passwd enable            # Bật lại mật khẩu đăng nhập
   sudo airprint-passwd regen-code        # Tạo mã khôi phục mới

@@ -7,7 +7,7 @@ Turn any **Armbian** board (Amlogic S905W/S905X TV Box, Orange Pi, NanoPi, Banan
 Includes **CUPS + Avahi AirPrint/mDNS**, **USB Plug-and-Play auto-setup (`udev`)**, **SANE Document Scanner + Wireless AirScan (`eSCL`) + 1-Click Photocopy**, a curated stack of **open-source multi-vendor printer drivers** (Canon CAPT, HP `foo2zjs`/`hpijs`, Brother `brlaser`, Samsung/Xerox `SpliX`, Epson `ESC/P-R`, `Gutenprint`, Brother `P-Touch`/`QL`, `DYMO`, `IPP Everywhere`, `Raw Queue`), a lightweight **bilingual (EN/VI) Obsidian Cyber Glass Web UI** on port `:8088`, and an optional **Linux USB Printer Gadget (`g_printer`) bridge** so you can print via **Wi-Fi AirPrint and direct PC USB simultaneously**.
 
 - **Author & Maintainer:** [Vũ Tuyển](https://www.facebook.com/TWFyaW9uMDAx)
-- **Version:** `12/12/2026-2`
+- **Version:** `13/12/2026-1`
 - **License:** GNU GPL-3.0-or-later ([LICENSE](LICENSE))
 - **Ultra-compact ESP32-S3 microcontroller edition (no Linux required):** https://github.com/marion001/ESP32s3_N16R8-AirPrint
 
@@ -125,7 +125,7 @@ One single `.deb` package installs cleanly across `arm64`, `armhf`, and `amd64` 
 ```bash
 # 1. Install the prebuilt package from dist/
 sudo apt update
-sudo apt install -y ./dist/airprint-linux_2026.12.12-1_all.deb
+sudo apt install -y ./dist/airprint-linux_2026.12.13-1_all.deb
 
 # 2. (Optional) If using Canon LBP2900/3000/3010, build & install captdriver:
 sudo bash /opt/airprint-linux/scripts/install-captdriver.sh
@@ -349,8 +349,8 @@ By default, the Web UI on port `:8088` is open on your LAN for quick initial set
 - **Option 1 — Directly in the browser:** Click **Forgot password?** on the Sign In screen, enter your **Recovery Code**, and set a new password immediately.
 - **Option 2 — Via SSH command line on Linux (`airprint-passwd`):**
   ```bash
-  sudo airprint-passwd show              # View current password & recovery code
-  sudo airprint-passwd set NEW_PASSWORD  # Reset password and enable login
+  sudo airprint-passwd show              # View login status & recovery code
+  sudo airprint-passwd set              # Prompt for a new password and enable login
   sudo airprint-passwd disable           # Unlock Web UI (disable password immediately)
   sudo airprint-passwd enable            # Re-enable login protection
   sudo airprint-passwd regen-code        # Generate a new recovery code

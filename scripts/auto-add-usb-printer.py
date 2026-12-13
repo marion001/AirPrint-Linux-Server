@@ -217,6 +217,8 @@ def auto_add_all(delay: float = 0.0, force: bool = False) -> dict:
     if not force and read_env_flag("AIRPRINT_AUTO_ADD", "1") in ("0", "false", "no", "off"):
         return {"ok": True, "skipped": True, "added": [], "reason": "auto-add disabled"}
 
+    if delay > 0:
+        time.sleep(delay)
     LOCK_FILE.parent.mkdir(parents=True, exist_ok=True)
     lock_fd = open(LOCK_FILE, "w", encoding="utf-8")
     try:
@@ -226,9 +228,6 @@ def auto_add_all(delay: float = 0.0, force: bool = False) -> dict:
         return {"ok": True, "skipped": True, "added": [], "reason": "already running"}
 
     try:
-        if delay > 0:
-            time.sleep(delay)
-
         used_names, used_uris = existing_queues()
         used_serials = {s for u in used_uris if len(s := extract_usb_serial(u)) >= 4}
         usb_devices = discover_usb_printers()

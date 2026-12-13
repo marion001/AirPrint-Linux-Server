@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import os
 import select
-import shutil
 import signal
 import subprocess
 import sys
@@ -54,12 +53,13 @@ def main() -> None:
             time.sleep(2.0)
             continue
         fd = -1
+        tmp = None
+        tmp_path = ""
         try:
             fd = os.open(DEV_PATH, os.O_RDONLY | os.O_NONBLOCK)
             print(f"USB Printer Gadget bridge watching {DEV_PATH}", flush=True)
-            tmp = None
-            tmp_path = ""
             total = 0
+            oversized = False
             last_rx = 0.0
 
             while running:
@@ -76,7 +76,9 @@ def main() -> None:
                             tmp = tf
                             tmp_path = tf.name
                             total = 0
-                        if total + len(chunk) <= MAX_JOB_BYTES:
+                        if total + len(chunk) > MAX_JOB_BYTES:
+                            oversized = True
+                        if not oversized:
                             tmp.write(chunk)
                             total += len(chunk)
                         last_rx = now
@@ -84,7 +86,9 @@ def main() -> None:
                     tmp.close()
                     tmp = None
                     try:
-                        if total > 0:
+                        if oversized:
+                            print(f"Discarded USB bridge job over {MAX_JOB_BYTES} bytes", file=sys.stderr, flush=True)
+                        elif total > 0:
                             submit_job(tmp_path, total)
                     finally:
                         try:
@@ -93,10 +97,18 @@ def main() -> None:
                             pass
                         tmp_path = ""
                         total = 0
+                        oversized = False
         except OSError as exc:
             print(f"Gadget device error ({exc}); retrying...", file=sys.stderr, flush=True)
             time.sleep(2.0)
         finally:
+            if tmp is not None:
+                tmp.close()
+            if tmp_path:
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    pass
             if fd >= 0:
                 try:
                     os.close(fd)

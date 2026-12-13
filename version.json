@@ -1,7 +1,7 @@
 {
-  "version": "12/12/2026-2",
+  "version": "13/12/2026-1",
   "repo": "marion001/AirPrint-Linux-Server",
   "branch": "main",
   "tarball": "https://github.com/marion001/AirPrint-Linux-Server/archive/refs/heads/main.tar.gz",
-  "notes": "Release 12/12/2026-2: Multi-printer RAW TCP 9100+ (JetDirect / AppSocket) CUPS bridge with Avahi _pdl-datastream._tcp discovery, automatic PDF rendering vs -o raw passthrough, per-printer Copy 9100 button, and live System toggle."
+  "notes": "Correct CAPT idle/offline reporting, retry USB discovery after power-on, recover stale RAW port reservations, protect Web UI credentials, stage self-updates atomically, persist Docker data, and discard oversized USB gadget jobs."
 }

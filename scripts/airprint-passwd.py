@@ -3,8 +3,8 @@
 """CLI utility to inspect, set, enable, or disable AirPrint-Linux-Server Web UI login password.
 
 Usage:
-  sudo airprint-passwd show                 # View current username, password & recovery code
-  sudo airprint-passwd set <new-password>   # Set/reset password and enable login protection
+  sudo airprint-passwd show                 # View login status and recovery code
+  sudo airprint-passwd set                  # Set/reset password and enable login protection
   sudo airprint-passwd user <username>      # Change login username (default: admin)
   sudo airprint-passwd enable               # Enable login protection (requires password set)
   sudo airprint-passwd disable              # Disable login protection (unlock Web UI)
@@ -13,12 +13,14 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import getpass
 import hashlib
 import hmac
 import json
 import os
 import secrets
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -54,18 +56,21 @@ def load_auth() -> dict:
         "enabled": False,
         "username": "admin",
         "password_hash": "",
-        "password_plain": "",
         "recovery_code": "",
         "updated_at": "",
     }
-    if not AUTH_FILE.is_file():
-        return default
     try:
         data = json.loads(AUTH_FILE.read_text("utf-8"))
-        if isinstance(data, dict):
-            default.update(data)
-    except Exception:
-        pass
+        if (not isinstance(data, dict) or type(data.get("enabled")) is not bool
+                or any(not isinstance(data.get(key, ""), str) for key in
+                       ("username", "password_hash", "recovery_code", "updated_at"))):
+            raise ValueError("Invalid authentication settings")
+        default.update({key: data[key] for key in default.keys() & data.keys()})
+    except FileNotFoundError:
+        if AUTH_FILE.is_symlink():
+            default["config_error"] = True
+    except (OSError, ValueError):
+        default["config_error"] = True
     return default
 
 
@@ -76,18 +81,18 @@ def save_auth(data: dict) -> None:
     except OSError:
         pass
     data["updated_at"] = time.strftime("%Y-%m-%d %H:%M:%S %z")
-    tmp = AUTH_FILE.with_suffix(".tmp")
-    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2, ensure_ascii=False)
-        f.write("\n")
-    os.chmod(str(tmp), 0o600)
-    os.replace(str(tmp), str(AUTH_FILE))
-    os.chmod(str(AUTH_FILE), 0o600)
+    fd, tmp = tempfile.mkstemp(prefix=".auth-", dir=AUTH_FILE.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+            f.write("\n")
+        os.replace(tmp, AUTH_FILE)
+    finally:
+        Path(tmp).unlink(missing_ok=True)
 
 
 def main() -> int:
-    if os.geteuid() != 0 and AUTH_FILE == Path("/etc/airprint-linux/auth.json"):
+    if AUTH_FILE == Path("/etc/airprint-linux/auth.json") and os.geteuid() != 0:
         print("Error: please run with sudo (e.g. sudo airprint-passwd show)", file=sys.stderr)
         return 1
 
@@ -96,9 +101,9 @@ def main() -> int:
         description="Manage AirPrint-Linux-Server Web UI login password & recovery",
     )
     sub = ap.add_subparsers(dest="cmd")
-    sub.add_parser("show", help="Show current login status, username, password, and recovery code")
+    sub.add_parser("show", help="Show current login status and recovery code")
     p_set = sub.add_parser("set", help="Set/reset Web UI password and enable login protection")
-    p_set.add_argument("password", help="New password (minimum 4 characters)")
+    p_set.add_argument("password", nargs="?", help="New password (prompts if omitted)")
     p_user = sub.add_parser("user", help="Change login username")
     p_user.add_argument("username", help="New username")
     sub.add_parser("enable", help="Enable Web UI login protection")
@@ -108,6 +113,9 @@ def main() -> int:
     args = ap.parse_args()
     cmd = args.cmd or "show"
     cfg = load_auth()
+    if cfg.pop("config_error", False) and cmd != "set":
+        print("Invalid authentication settings. Reset with sudo airprint-passwd set.", file=sys.stderr)
+        return 1
 
     if cmd == "show":
         print("==================================================")
@@ -115,7 +123,7 @@ def main() -> int:
         print("==================================================")
         print(f" Config file   : {AUTH_FILE}")
         print(f" Login enabled : {'YES (Protected)' if cfg['enabled'] else 'NO (Open LAN)'}")
-        print(f" Password      : {cfg['password_plain'] if cfg['password_plain'] else '(not set yet)'}")
+        print(f" Password set  : {'YES' if cfg['password_hash'] else 'NO'}")
         print(f" Recovery code : {cfg['recovery_code'] if cfg['recovery_code'] else '(none)'}")
         if cfg["updated_at"]:
             print(f" Last updated  : {cfg['updated_at']}")
@@ -123,12 +131,17 @@ def main() -> int:
         return 0
 
     if cmd == "set":
-        pw = (args.password or "").strip()
+        pw = args.password
+        if pw is None:
+            pw = getpass.getpass("New password: ")
+            if pw != getpass.getpass("Confirm password: "):
+                print("Error: passwords do not match.", file=sys.stderr)
+                return 1
+        pw = pw.strip()
         if len(pw) < 4:
             print("Error: password must be at least 4 characters.", file=sys.stderr)
             return 1
         cfg["password_hash"] = hash_password(pw)
-        cfg["password_plain"] = pw
         if not cfg.get("recovery_code"):
             cfg["recovery_code"] = generate_recovery_code()
         cfg["enabled"] = True

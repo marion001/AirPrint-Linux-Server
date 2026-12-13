@@ -272,6 +272,8 @@ const I18N = {
     al_disconnected_hint: 'USB printer is powered off or cable is unplugged.',
     al_offline_title: 'Not Ready',
     al_offline_hint: 'Printer is currently offline or busy recovering — check the printer LED and paper tray.',
+    al_capt_idle_offline_title: 'USB connected · CAPT offline',
+    al_capt_idle_offline_hint: 'The printer reports idle, paper available, and no engine fault. Send a test page to check whether it is ready to print.',
     al_job_error_title: 'Print Error',
     al_job_error_hint: 'Last print job reported an error — check the Logs tab or click Reset USB Printers.',
     btnLogout: 'Sign Out',
@@ -579,6 +581,8 @@ const I18N = {
     al_disconnected_hint: 'Máy in USB đang tắt nguồn hoặc lỏng cáp kết nối.',
     al_offline_title: 'Chưa sẵn sàng',
     al_offline_hint: 'Máy in đang ngoại tuyến hoặc chờ phục hồi — kiểm tra đèn báo và khay giấy trên máy in.',
+    al_capt_idle_offline_title: 'Đã kết nối USB · CAPT ngoại tuyến',
+    al_capt_idle_offline_hint: 'Máy in báo đang rảnh, có giấy và không báo lỗi cơ khí. Hãy in thử một trang để kiểm tra.',
     al_job_error_title: 'Lỗi lệnh in',
     al_job_error_hint: 'Lệnh in gần nhất gặp lỗi — mở tab Nhật ký (Logs) để xem chi tiết hoặc bấm Reset USB máy in.',
     btnLogout: 'Đăng xuất',
@@ -778,6 +782,7 @@ function renderState() {
       const al = p.alert || null;
       const alTitle = al ? t(`al_${al.code}_title`) : '';
       const alHint = al ? t(`al_${al.code}_hint`) : '';
+      const alLevel = al?.level === 'err' ? 'err' : al?.level === 'info' ? 'info' : 'warn';
       const tone = al ? (al.level === 'err' ? 'err' : 'warn') : p.state === 'processing' ? 'busy' : p.state === 'stopped' ? 'err' : 'ok';
       const stLabel = al ? alTitle : p.state === 'processing' ? t('stPrinting') : p.state === 'stopped' ? t('stStopped') : t('stReady');
       const cardCls = `p-card ${p.default ? 'default' : ''} ${al ? (al.level === 'err' ? 'has-err' : 'has-warn') : ''}`;
@@ -790,7 +795,7 @@ function renderState() {
             </div>
             <span class="pill ${tone}"><span class="dot"></span>${esc(stLabel)}</span>
           </div>
-          ${al ? `<div class="p-alert ${al.level === 'err' ? 'err' : 'warn'}"><b>⚠ ${esc(alTitle)}</b><span>${esc(alHint)}${al.raw ? ` <code class="mono">(${esc(al.raw)})</code>` : ''}</span></div>` : ''}
+          ${al ? `<div class="p-alert ${alLevel}"><b>${alLevel === 'info' ? 'ℹ' : '⚠'} ${esc(alTitle)}</b><span>${esc(alHint)}${al.raw ? ` <code class="mono">(${esc(al.raw)})</code>` : ''}</span></div>` : ''}
           <div class="p-uri mono">${esc(p.uri || '—')}</div>
           ${p.reason && (!al || p.reason !== al.raw) ? `<div class="small" style="color:var(--warn)">${esc(p.reason)}</div>` : ''}
           <div class="ipp-box">

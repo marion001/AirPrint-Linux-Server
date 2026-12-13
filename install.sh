@@ -99,7 +99,9 @@ echo "=== [5/6] Cài đặt dịch vụ systemd ==="
 cp -f "${SRC_DIR}/systemd/airprint-webui.service" /etc/systemd/system/airprint-webui.service
 cp -f "${SRC_DIR}/systemd/airprint-usb-gadget.service" /etc/systemd/system/airprint-usb-gadget.service
 systemctl daemon-reload
-systemctl enable --now cups avahi-daemon airprint-webui
+systemctl enable --now cups avahi-daemon
+systemctl enable airprint-webui
+systemctl restart airprint-webui
 
 echo "=== [6/6] Hoàn tất! ==="
 IP="$(hostname -I | awk '{print $1}')"
