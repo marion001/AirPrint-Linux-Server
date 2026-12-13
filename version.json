@@ -1,7 +1,7 @@
 {
-  "version": "13/12/2026-1",
+  "version": "13/12/2026-2",
   "repo": "marion001/AirPrint-Linux-Server",
   "branch": "main",
   "tarball": "https://github.com/marion001/AirPrint-Linux-Server/archive/refs/heads/main.tar.gz",
-  "notes": "Correct CAPT idle/offline reporting, retry USB discovery after power-on, recover stale RAW port reservations, protect Web UI credentials, stage self-updates atomically, persist Docker data, and discard oversized USB gadget jobs."
+  "notes": "Add printer diagnostics for USB connection history, CUPS queue status, recent print failures, CAPT details, and test-page tracking."
 }

@@ -143,6 +143,7 @@ def run_cmd(args: list[str], timeout: int = 15, input_bytes: bytes | None = None
             stderr=subprocess.PIPE,
             timeout=timeout,
             check=False,
+            env={**os.environ, "LC_ALL": "C"} if args[0] == "lpstat" else None,
         )
         return p.returncode, p.stdout.decode("utf-8", "replace"), p.stderr.decode("utf-8", "replace")
     except FileNotFoundError:
@@ -626,8 +627,8 @@ def list_printers() -> list[dict]:
         if name not in known:
             printers.append({
                 "name": name,
-                "state": "idle",
-                "status_line": "idle",
+                "state": "unknown",
+                "status_line": "",
                 "default": name == default_name,
                 "uri": uri,
                 "description": name,
@@ -635,6 +636,14 @@ def list_printers() -> list[dict]:
                 "reason": "",
                 "shared": True,
             })
+
+    rc_a, out_a, _ = run_cmd(["lpstat", "-a"], timeout=5)
+    accepting = {}
+    if rc_a == 0:
+        for line in out_a.splitlines():
+            name, _, status = line.partition(" ")
+            if status.startswith(("accepting requests", "not accepting requests")):
+                accepting[name] = status.startswith("accepting requests")
 
     # Attach live IPP URL, RAW TCP 9100+ port, and hardware/USB/CUPS alert classification
     ip = get_primary_ip()
@@ -647,6 +656,12 @@ def list_printers() -> list[dict]:
         rport = raw_ports.get(p["name"])
         p["raw9100_port"] = rport
         p["raw9100_addr"] = f"{ip}:{rport}" if rport else ""
+        uri = p["uri"]
+        usb = uri.lower().startswith(("usb://", "hp:/usb/"))
+        connected = check_usb_printer_connected(uri, usb_devs) if usb else None
+        p["usb_status"] = ({True: "connected", False: "disconnected", None: "unknown"}[connected]
+                           if usb else "not_usb" if uri else "unknown")
+        p["accepting"] = accepting.get(p["name"])
         p["alert"] = classify_printer_alert(p, usb_devs)
     return printers
 
@@ -950,18 +965,18 @@ _DOC_FMT_LABELS = {
 }
 
 
-def read_cups_job_meta(job_id: str) -> tuple[str, str, str]:
-    """Read (title, short_format, final_state) from CUPS spool control file /var/spool/cups/cNNNNN."""
+def read_cups_job_meta(job_id: str) -> dict:
+    """Read job information from the CUPS spool control file."""
     if "-" not in job_id:
-        return "", "", ""
+        return {}
     num_s = job_id.rsplit("-", 1)[1]
     if not num_s.isdigit():
-        return "", "", ""
+        return {}
     path = f"/var/spool/cups/c{int(num_s):05d}"
     try:
         b = Path(path).read_bytes()
     except OSError:
-        return "", "", ""
+        return {}
 
     def get_str(attr: bytes) -> str:
         needle = len(attr).to_bytes(2, "big") + attr
@@ -981,20 +996,31 @@ def read_cups_job_meta(job_id: str) -> tuple[str, str, str]:
     fmt = _DOC_FMT_LABELS.get(mime.lower(), mime.split("/")[-1].upper() if "/" in mime else mime)
 
     # IPP job-state enum (tag 0x23): 7=canceled, 8=aborted, 9=completed
-    final_state = ""
+    cups_state = ""
     needle_st = b"\x00\x09job-state"
     idx_st = b.find(needle_st)
     if idx_st != -1:
         pos = idx_st + len(needle_st)
         if pos + 6 <= len(b) and int.from_bytes(b[pos : pos + 2], "big") == 4:
             code = int.from_bytes(b[pos + 2 : pos + 6], "big")
-            if code == 7:
-                final_state = "canceled"
-            elif code == 8:
-                final_state = "aborted"
-            elif code == 9:
-                final_state = "completed"
-    return title, fmt, final_state
+            cups_state = {
+                3: "pending", 4: "held", 5: "processing", 6: "stopped",
+                7: "canceled", 8: "aborted", 9: "completed",
+            }.get(code, "")
+    reason = get_str(b"job-state-message") or get_str(b"job-state-reasons")
+    if reason in ("none", "job-completed-successfully"):
+        reason = ""
+    completed_at = None
+    attr = b"\x00\x11time-at-completed"
+    offset = b.find(attr)
+    if offset != -1:
+        value = offset + len(attr)
+        if b[value:value + 2] == b"\x00\x04":
+            timestamp = int.from_bytes(b[value + 2:value + 6], "big")
+            if value + 6 <= len(b) and timestamp >= 946684800:
+                completed_at = timestamp
+    return {"title": title, "format": fmt, "cups_state": cups_state,
+            "reason": reason, "completed_at": completed_at}
 
 
 def list_jobs() -> list[dict]:
@@ -1013,13 +1039,16 @@ def list_jobs() -> list[dict]:
                 continue
             job_id = parts[0]
             printer = job_id.rsplit("-", 1)[0] if "-" in job_id else ""
-            title, fmt, spool_st = read_cups_job_meta(job_id)
-            effective_st = st if st == "active" else (spool_st or "completed")
+            meta = read_cups_job_meta(job_id)
+            effective_st = st if st == "active" else (meta.get("cups_state") or "completed")
             jobs.append({
                 "id": job_id,
                 "printer": printer,
-                "title": title,
-                "format": fmt,
+                "title": meta.get("title", ""),
+                "format": meta.get("format", ""),
+                "cups_state": meta.get("cups_state", ""),
+                "reason": meta.get("reason", ""),
+                "completed_at": meta.get("completed_at"),
                 "user": parts[1],
                 "size": parts[2],
                 "time": parts[3] if len(parts) > 3 else "",
@@ -1182,6 +1211,48 @@ _STATE_TRIGGER = threading.Event()
 _STATE_VERSION = 0
 _STATE_JSON_BYTES = b""
 _STATE_CORE_SIG = ""
+_PRINTER_DIAGNOSTICS: dict[str, dict] = {}  # guarded by _STATE_COND
+
+
+def record_printer_diagnostics(printers: list[dict], now: float) -> dict:
+    """Record USB and CUPS changes observed since the server started."""
+    diagnostics = {}
+    for printer in printers:
+        name = printer["name"]
+        if name not in _PRINTER_DIAGNOSTICS and len(_PRINTER_DIAGNOSTICS) >= 128:
+            del _PRINTER_DIAGNOSTICS[next(iter(_PRINTER_DIAGNOSTICS))]
+        entry = _PRINTER_DIAGNOSTICS.setdefault(
+            name, {"usb": None, "last_connected": None, "issue": "", "queue_stopped": None,
+                   "accepting": None, "events": []},
+        )
+        usb = printer["usb_status"]
+        events = entry["events"]
+        if usb in ("connected", "disconnected") and usb != entry["usb"]:
+            entry["usb"] = usb
+            if usb == "connected":
+                entry["last_connected"] = now
+            events.append({"kind": usb, "time": now})
+        elif usb == "not_usb":
+            entry["usb"] = None
+            entry["last_connected"] = None
+        if printer.get("state") in ("idle", "processing", "stopped"):
+            stopped = printer["state"] == "stopped"
+            if stopped != entry["queue_stopped"] and (stopped or entry["queue_stopped"] is not None):
+                events.append({"kind": "stopped" if stopped else "enabled", "time": now})
+            entry["queue_stopped"] = stopped
+        accepting = printer.get("accepting")
+        if accepting is not None and accepting != entry["accepting"]:
+            if not accepting or entry["accepting"] is not None:
+                events.append({"kind": "accepting" if accepting else "rejecting", "time": now})
+            entry["accepting"] = accepting
+        alert = printer.get("alert") or {}
+        issue = printer.get("reason") or (alert.get("raw", "") if alert.get("level") == "err" else "")
+        if issue and issue != entry["issue"]:
+            events.append({"kind": "issue", "time": now, "detail": issue})
+        entry["issue"] = issue
+        del events[:-12]
+        diagnostics[name] = {"last_connected": entry["last_connected"], "events": list(reversed(events))}
+    return diagnostics
 
 
 def build_state_snapshot() -> dict:
@@ -1194,20 +1265,18 @@ def build_state_snapshot() -> dict:
 
 def _publish_state(snap: dict, force: bool = False) -> bytes:
     global _STATE_VERSION, _STATE_JSON_BYTES, _STATE_CORE_SIG
-    raw = json.dumps(snap, ensure_ascii=False).encode("utf-8")
-    # Build signature excluding volatile uptime_s so SSE pushes immediately on real changes
-    sig_obj = {
-        "printers": snap.get("printers"),
-        "jobs": snap.get("jobs"),
-        "services": snap.get("system", {}).get("services"),
-        "scan_busy": snap.get("system", {}).get("scan_busy"),
-        "auto_add": snap.get("system", {}).get("auto_add"),
-        "raw9100": snap.get("system", {}).get("raw9100"),
-        "gadget": snap.get("system", {}).get("gadget"),
-        "cups_debug": snap.get("system", {}).get("cups_debug"),
-    }
-    sig = json.dumps(sig_obj, ensure_ascii=False, sort_keys=True)
     with _STATE_COND:
+        snap["diagnostics"] = record_printer_diagnostics(snap["printers"], time.time())
+        raw = json.dumps(snap, ensure_ascii=False).encode("utf-8")
+        # Ignore uptime-only changes when publishing over SSE.
+        sig_obj = {
+            "printers": snap["printers"],
+            "jobs": snap["jobs"],
+            "diagnostics": snap["diagnostics"],
+            **{key: snap["system"].get(key) for key in
+               ("services", "scan_busy", "auto_add", "raw9100", "gadget", "cups_debug")},
+        }
+        sig = json.dumps(sig_obj, ensure_ascii=False, sort_keys=True)
         changed = force or (sig != _STATE_CORE_SIG) or not _STATE_JSON_BYTES
         _STATE_JSON_BYTES = raw
         if changed:
@@ -1806,6 +1875,16 @@ class AirPrintHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+            return
+        if path == "/api/jobs/status":
+            job_id = (qs.get("id") or [""])[0]
+            if not RE_JOB_ID.fullmatch(job_id) or "-" not in job_id or len(job_id) > 90:
+                self.send_json({"error": "Invalid job ID"}, 400)
+                return
+            meta = read_cups_job_meta(job_id)
+            cached = json.loads(get_cached_state_bytes())
+            job = next((j for j in cached["jobs"] if j["id"] == job_id), None)
+            self.send_json({"job": {**(job or {}), "id": job_id, **meta} if meta or job else None})
             return
         if path == "/events":
             self.handle_sse_events()
@@ -2530,7 +2609,7 @@ class AirPrintHandler(BaseHTTPRequestHandler):
         elif action == "test":
             test_pdf = "/usr/share/cups/data/testprint"
             if Path(test_pdf).exists():
-                rc, _, err = run_cmd(["lp", "-d", name, "-t", "AirPrint Test Page", test_pdf], timeout=15)
+                rc, out, err = run_cmd(["lp", "-d", name, "-t", "AirPrint Test Page", test_pdf], timeout=15)
             else:
                 txt = (
                     f"=== AIRPRINT LINUX TEST PAGE ===\n"
@@ -2540,7 +2619,7 @@ class AirPrintHandler(BaseHTTPRequestHandler):
                     f"Time    : {time.strftime('%Y-%m-%d %H:%M:%S')}\n"
                     f"Status  : OK\n"
                 ).encode("utf-8")
-                rc, _, err = run_cmd(["lp", "-d", name, "-t", "AirPrint Test Page"], timeout=15, input_bytes=txt)
+                rc, out, err = run_cmd(["lp", "-d", name, "-t", "AirPrint Test Page"], timeout=15, input_bytes=txt)
         else:
             self.send_json({"error": "Hành động không hợp lệ"}, 400)
             return
@@ -2548,7 +2627,11 @@ class AirPrintHandler(BaseHTTPRequestHandler):
         if rc != 0:
             self.send_json({"error": err.strip() or f"Thao tác {action} thất bại"}, 500)
             return
-        self.send_json({"ok": True})
+        result = {"ok": True}
+        if action == "test":
+            match = re.search(rf"(?<!\S)({re.escape(name)}-[0-9]+)(?!\S)", out, re.IGNORECASE)
+            result["job_id"] = match.group(1) if match else ""
+        self.send_json(result)
 
     def handle_cancel_job(self, body: dict) -> None:
         job_id = str(body.get("id") or "").strip()

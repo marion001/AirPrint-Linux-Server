@@ -6,6 +6,39 @@ const I18N = {
   en: {
     reloadTitle: 'Reload page',
     tabPrint: 'Printers',
+    tabDiagnostics: "Diagnostics",
+    diagPrinter: "Printer",
+    diagUsb: "USB connection",
+    diagConnected: "Connected",
+    diagDisconnected: "Disconnected",
+    diagNotUsb: "Non-USB printer",
+    diagUnknown: "Unknown",
+    diagLastUsb: "Last seen connecting",
+    diagQueue: "CUPS queue",
+    diagQueueEnabled: "Queue enabled",
+    diagAccepting: "Accepting jobs",
+    diagRejecting: "Rejecting new jobs",
+    diagWaiting: "Unfinished jobs",
+    diagLastSuccess: "Last completed job",
+    diagLastFailure: "Last failed job",
+    diagSubmittedAt: "submitted {time}",
+    diagHistory: "Recent activity",
+    diagHistoryNote: "USB and queue changes observed since the Web UI started.",
+    diagNone: "No changes observed yet.",
+    diagTechnical: "Technical details",
+    diagUsbConnected: "USB connection detected",
+    diagUsbDisconnected: "USB disconnected",
+    diagQueueIssue: "Printer or queue issue",
+    diagPending: "Waiting in queue",
+    diagHeld: "Held",
+    diagStopped: "Stopped",
+    diagAccepted: "Accepted by CUPS",
+    diagNoId: "Test page sent. See the print queue for its status.",
+    diagUnavailable: "Job details unavailable",
+    diagCompleted: "Completed by CUPS",
+    diagSending: "Sending test page…",
+    diagReady: "Enabled and idle",
+    diagPrinting: "Printing",
     tabScan: 'Scan & Copy',
     tabAdd: 'Add Printer',
     tabCard: 'ID Card',
@@ -316,6 +349,39 @@ const I18N = {
   vi: {
     reloadTitle: 'Tải lại trang',
     tabPrint: 'Máy in',
+    tabDiagnostics: 'Chẩn đoán',
+    diagPrinter: 'Máy in',
+    diagUsb: 'Kết nối USB',
+    diagConnected: 'Đã kết nối',
+    diagDisconnected: 'Đã ngắt kết nối',
+    diagNotUsb: 'Máy in không dùng USB',
+    diagUnknown: 'Chưa xác định',
+    diagLastUsb: 'Lần gần nhất phát hiện kết nối',
+    diagQueue: 'Hàng đợi CUPS',
+    diagQueueEnabled: 'Đã bật hàng đợi',
+    diagAccepting: 'Đang nhận lệnh',
+    diagRejecting: 'Đang từ chối lệnh mới',
+    diagWaiting: 'Lệnh chưa kết thúc',
+    diagLastSuccess: 'Lệnh in hoàn tất gần nhất',
+    diagLastFailure: 'Lệnh in lỗi gần nhất',
+    diagSubmittedAt: 'gửi lúc {time}',
+    diagHistory: 'Hoạt động gần đây',
+    diagHistoryNote: 'Các thay đổi USB và hàng đợi kể từ khi Web UI khởi động.',
+    diagNone: 'Chưa ghi nhận thay đổi.',
+    diagTechnical: 'Chi tiết kỹ thuật',
+    diagUsbConnected: 'Phát hiện kết nối USB',
+    diagUsbDisconnected: 'USB đã ngắt kết nối',
+    diagQueueIssue: 'Vấn đề ở máy in hoặc hàng đợi',
+    diagPending: 'Đang chờ trong hàng đợi',
+    diagHeld: 'Đang giữ lệnh',
+    diagStopped: 'Đã dừng',
+    diagAccepted: 'CUPS đã nhận lệnh',
+    diagNoId: 'Đã gửi trang thử. Xem hàng đợi để theo dõi.',
+    diagUnavailable: 'Không còn thông tin lệnh in',
+    diagCompleted: 'CUPS báo đã hoàn tất',
+    diagSending: 'Đang gửi trang thử…',
+    diagReady: 'Đang bật và rảnh',
+    diagPrinting: 'Đang in',
     tabScan: 'Quét & Photo',
     tabAdd: 'Thêm máy in',
     tabCard: 'Ghép CCCD',
@@ -723,6 +789,7 @@ function switchTab(name) {
   if (name === 'update') void loadUpdateStatus(false);
   if (name === 'security') renderAuthCard();
   if (name === 'logs') void loadLogs();
+  if (name === 'diagnostics') renderDiagnostics();
 }
 
 async function api(path, opts = {}) {
@@ -736,9 +803,127 @@ async function api(path, opts = {}) {
   return j;
 }
 
+const diagnosticTests = new Map();
+const diagnosticJobLabels = {
+  pending: 'diagPending', held: 'diagHeld', processing: 'diagPrinting',
+  stopped: 'diagStopped', completed: 'diagCompleted', canceled: 'jobCanceled', aborted: 'jobAborted',
+};
+const finishedDiagnosticJobs = new Set(['completed', 'canceled', 'aborted']);
+let diagnosticPoll = null;
+
+function diagTime(time) {
+  return new Date(time * 1000).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en');
+}
+
+function renderDiagnostics() {
+  if (!$('tab-diagnostics').classList.contains('on')) return;
+  const picker = $('diagPrinter');
+  const previous = picker.value;
+  picker.innerHTML = state.printers.map((p) =>
+    `<option value="${esc(p.name)}">${esc(p.description || p.name)}</option>`).join('');
+  if (state.printers.some((p) => p.name === previous)) picker.value = previous;
+  else if (state.printers.some((p) => p.default)) picker.value = state.printers.find((p) => p.default).name;
+  const printer = state.printers.find((p) => p.name === picker.value);
+  const info = state.diagnostics?.[picker.value];
+  const jobs = state.jobs.filter((j) => j.printer === picker.value);
+  const test = diagnosticTests.get(picker.value);
+  const recentJobs = jobs.slice().sort((a, b) => Number(b.id.split('-').pop()) - Number(a.id.split('-').pop()));
+  const latest = recentJobs.find((j) => j.cups_state === 'completed');
+  const failure = recentJobs.find((j) => j.cups_state === 'aborted');
+  const usbKey = { connected: 'diagConnected', disconnected: 'diagDisconnected', not_usb: 'diagNotUsb' };
+  const queueKey = { idle: 'diagReady', stopped: 'diagStopped', processing: 'diagPrinting' };
+  const queue = printer ? [
+    t(queueKey[printer.state] || 'diagUnknown'),
+    printer.accepting == null ? '' : t(printer.accepting ? 'diagAccepting' : 'diagRejecting'),
+  ].filter(Boolean).join(' · ') : '';
+  const values = printer ? [
+    ['diagUsb', t(usbKey[printer.usb_status] || 'diagUnknown')],
+    ['diagLastUsb', info?.last_connected ? diagTime(info.last_connected) : '—'],
+    ['diagQueue', queue],
+    ['diagWaiting', jobs.filter((j) => j.state === 'active').length],
+    ['diagLastSuccess', latest ? [
+      latest.id,
+      latest.completed_at ? diagTime(latest.completed_at) : latest.time && t('diagSubmittedAt', { time: latest.time }),
+    ].filter(Boolean).join(' · ') : '—'],
+    ['diagLastFailure', failure ? [failure.id, failure.reason].filter(Boolean).join(' · ') : '—'],
+  ] : [];
+  $('diagSummary').innerHTML = values.map(([key, value]) =>
+    `<div class="kv"><dt>${esc(t(key))}</dt><dd><b>${esc(value)}</b></dd></div>`).join('');
+  $('diagAlert').textContent = printer?.alert ? t(`al_${printer.alert.code}_title`) : '';
+  const details = [printer?.reason, printer?.alert?.raw].filter(Boolean);
+  $('diagDetails').hidden = !details.length;
+  $('diagDetailsText').textContent = [...new Set(details)].join(' · ');
+  const events = info?.events || [];
+  const eventKeys = {
+    connected: 'diagUsbConnected', disconnected: 'diagUsbDisconnected', issue: 'diagQueueIssue',
+    stopped: 'diagStopped', enabled: 'diagQueueEnabled', accepting: 'diagAccepting', rejecting: 'diagRejecting',
+  };
+  $('diagEvents').innerHTML = events.map((event) =>
+    `<li><small class="muted">${esc(diagTime(event.time))}</small><div>${esc(t(eventKeys[event.kind]))}${event.detail ? `: ${esc(event.detail)}` : ''}</div></li>`).join('');
+  $('diagEmpty').hidden = Boolean(events.length);
+  $('btnDiagTest').disabled = !printer || printer.accepting === false || !!test?.sending;
+  const cached = test?.id && jobs.find((j) => j.id === test.id);
+  const job = test?.job?.cups_state ? test.job : cached || test?.job;
+  const status = job?.cups_state || (job?.state === 'active' ? 'pending' : '');
+  const reason = job?.reason || (!finishedDiagnosticJobs.has(status) &&
+    (printer?.reason || (printer?.alert?.level === 'err' ? t(`al_${printer.alert.code}_title`) : '')));
+  $('diagTestStatus').textContent = !test ? '' : test.error || (test.sending ? t('diagSending') :
+    !test.id ? t('diagNoId') : [
+      test.id, t(diagnosticJobLabels[status] || (test.missing ? 'diagUnavailable' : 'diagAccepted')), reason,
+    ].filter(Boolean).join(' · '));
+  if (authState.authenticated && test?.id && !finishedDiagnosticJobs.has(status) && !test.missing && !diagnosticPoll) {
+    const name = picker.value;
+    diagnosticPoll = setTimeout(() => void pollDiagnosticJob(name, test), 2000);
+  }
+}
+
+async function pollDiagnosticJob(name, test) {
+  try {
+    if (diagnosticTests.get(name) !== test || !authState.authenticated ||
+        !$('tab-diagnostics').classList.contains('on') || $('diagPrinter').value !== name) return;
+    const { job } = await api(`/api/jobs/status?id=${encodeURIComponent(test.id)}`);
+    if (job) test.job = job;
+    else if (Date.now() - test.started > 15000) {
+      test.job = null;
+      test.missing = true;
+    }
+  } catch (err) {
+    test.error = err.message;
+    test.missing = true;
+  } finally {
+    diagnosticPoll = null;
+    renderDiagnostics();
+  }
+}
+
+$('diagPrinter').onchange = renderDiagnostics;
+$('btnDiagTest').onclick = async () => {
+  const name = $('diagPrinter').value;
+  if (!name || diagnosticTests.get(name)?.sending) return;
+  const test = { sending: true };
+  diagnosticTests.set(name, test);
+  renderDiagnostics();
+  try {
+    const result = await api('/api/printers/action', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, action: 'test' }),
+    });
+    test.id = result.job_id || '';
+    test.started = Date.now();
+    void refresh();
+  } catch (err) {
+    test.error = err.message;
+  } finally {
+    test.sending = false;
+    renderDiagnostics();
+  }
+};
+
 function renderState() {
   const sys = state.system;
   if (!sys) return;
+  renderDiagnostics();
 
   const defPrinter = state.printers.find((p) => p.default) || state.printers[0];
   document.title = defPrinter

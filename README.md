@@ -7,7 +7,7 @@ Turn any **Armbian** board (Amlogic S905W/S905X TV Box, Orange Pi, NanoPi, Banan
 Includes **CUPS + Avahi AirPrint/mDNS**, **USB Plug-and-Play auto-setup (`udev`)**, **SANE Document Scanner + Wireless AirScan (`eSCL`) + 1-Click Photocopy**, a curated stack of **open-source multi-vendor printer drivers** (Canon CAPT, HP `foo2zjs`/`hpijs`, Brother `brlaser`, Samsung/Xerox `SpliX`, Epson `ESC/P-R`, `Gutenprint`, Brother `P-Touch`/`QL`, `DYMO`, `IPP Everywhere`, `Raw Queue`), a lightweight **bilingual (EN/VI) Obsidian Cyber Glass Web UI** on port `:8088`, and an optional **Linux USB Printer Gadget (`g_printer`) bridge** so you can print via **Wi-Fi AirPrint and direct PC USB simultaneously**.
 
 - **Author & Maintainer:** [Vũ Tuyển](https://www.facebook.com/TWFyaW9uMDAx)
-- **Version:** `13/12/2026-1`
+- **Version:** `13/12/2026-2`
 - **License:** GNU GPL-3.0-or-later ([LICENSE](LICENSE))
 - **Ultra-compact ESP32-S3 microcontroller edition (no Linux required):** https://github.com/marion001/ESP32s3_N16R8-AirPrint
 
@@ -125,7 +125,7 @@ One single `.deb` package installs cleanly across `arm64`, `armhf`, and `amd64` 
 ```bash
 # 1. Install the prebuilt package from dist/
 sudo apt update
-sudo apt install -y ./dist/airprint-linux_2026.12.13-1_all.deb
+sudo apt install -y ./dist/airprint-linux_2026.12.13-2_all.deb
 
 # 2. (Optional) If using Canon LBP2900/3000/3010, build & install captdriver:
 sudo bash /opt/airprint-linux/scripts/install-captdriver.sh
@@ -169,6 +169,7 @@ docker compose down
 | Tab | Purpose |
 |---|---|
 | **Printers** | Live printer cards (SSE `/events`), hardware/USB fault alerts, 1-click Test Page, Rename, Copy IPP, Quick Print (29 paper sizes with `mm`), newest-first Job History with document names |
+| **Diagnostics** | USB and queue changes since Web UI startup, recent CUPS results, CAPT details, and test-page tracking |
 | **Scan & Copy** | SANE document scanner (JPEG/PNG/PDF, 75–600 DPI), saved scan gallery, 1-Click Photocopy, AirScan `/eSCL` endpoint |
 | **Add Printer** | Manual USB/network printer discovery (`lpinfo`), smart PPD driver search across 5,413+ profiles |
 | **ID Card** | 2-sided ID-1 (`85.6 × 54 mm`) card composer on A4 with live browser preview & 1-click print |

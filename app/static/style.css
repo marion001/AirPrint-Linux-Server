@@ -385,6 +385,9 @@ input:not([type="checkbox"]):not([type="radio"]):focus, select:focus, textarea:f
   font-size: 0.86rem;
 }
 .kv b { word-break: break-word; text-align: right; }
+.diag-events { display: grid; gap: 10px; padding-left: 1.35rem; }
+#diagSummary dd { margin: 0; text-align: right; }
+#diagDetailsText { overflow-wrap: anywhere; }
 .code-box {
   margin: 0;
   padding: 12px;

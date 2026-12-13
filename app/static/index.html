@@ -28,6 +28,7 @@
 
       <nav class="tabs" id="navTabs" aria-label="Main navigation">
         <button class="tab on" data-tab="print" data-i18n="tabPrint">Printers</button>
+        <button class="tab" data-tab="diagnostics" data-i18n="tabDiagnostics">Diagnostics</button>
         <button class="tab" data-tab="scan" data-i18n="tabScan">Scan &amp; Copy</button>
         <button class="tab" data-tab="add" data-i18n="tabAdd">Add Printer</button>
         <button class="tab" data-tab="card" data-i18n="tabCard">ID Card</button>
@@ -205,6 +206,36 @@
           <div id="jobsList" class="jobs-list">
             <div class="empty" data-i18n="noJobs">No print jobs yet.</div>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="tab-diagnostics" aria-labelledby="diagnosticsTitle">
+      <div class="deck-head">
+        <h1 id="diagnosticsTitle" data-i18n="tabDiagnostics">Diagnostics</h1>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="field">
+            <label for="diagPrinter" data-i18n="diagPrinter">Printer</label>
+            <select id="diagPrinter"></select>
+          </div>
+          <dl id="diagSummary" class="kv-list"></dl>
+          <p id="diagAlert" class="small"></p>
+          <details id="diagDetails" hidden>
+            <summary data-i18n="diagTechnical">Technical details</summary>
+            <p id="diagDetailsText" class="mono small"></p>
+          </details>
+          <div class="p-actions">
+            <button type="button" class="btn primary" id="btnDiagTest" data-i18n="btnTestPage">Print Test Page</button>
+          </div>
+          <p id="diagTestStatus" class="small" role="status"></p>
+        </div>
+        <div class="card">
+          <h2 data-i18n="diagHistory">Recent activity</h2>
+          <p class="muted small" data-i18n="diagHistoryNote">USB and queue changes observed since the Web UI started.</p>
+          <ol id="diagEvents" class="diag-events"></ol>
+          <p id="diagEmpty" class="muted small" data-i18n="diagNone">No changes observed yet.</p>
         </div>
       </div>
     </section>
