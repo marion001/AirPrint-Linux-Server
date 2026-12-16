@@ -135,6 +135,8 @@ def write_env_flag(key: str, value: str) -> bool:
 
 
 def run_cmd(args: list[str], timeout: int = 15, input_bytes: bytes | None = None) -> tuple[int, str, str]:
+    if args and args[0] == "lp":
+        mark_print_activity()
     try:
         p = subprocess.run(
             args,
@@ -286,8 +288,14 @@ CAPT_USB_PIDS = {
 }
 _CAPT_PROBE_LOCK = threading.Lock()
 _CAPT_PROBE_CACHE: dict[str, tuple[float, dict | None]] = {}
+_LAST_JOB_ACTIVITY_TS: float = 0.0
 _LIBUSB_HANDLE: ctypes.CDLL | None = None
 _LIBUSB_INIT_DONE = False
+
+
+def mark_print_activity() -> None:
+    global _LAST_JOB_ACTIVITY_TS
+    _LAST_JOB_ACTIVITY_TS = time.time()
 
 
 def _get_libusb() -> ctypes.CDLL | None:
@@ -357,10 +365,16 @@ def probe_capt_hardware_status(uri: str) -> dict | None:
     low = (uri or "").lower()
     if not low.startswith("usb://canon/lbp"):
         return None
+    if read_env_flag("AIRPRINT_CAPT_PROBE", "1") in ("0", "false", "no", "off"):
+        return None
     now = time.time()
+    # Never touch USB via libusb while a print job is active or within 25s of recent printing
+    # (prevents interface contention and Canon CAPT ReserveUnit 0x8c desync between consecutive jobs).
+    if (now - _LAST_JOB_ACTIVITY_TS) < 25.0:
+        return None
     with _CAPT_PROBE_LOCK:
         cached = _CAPT_PROBE_CACHE.get(uri)
-        if cached and (now - cached[0]) < 4.0:
+        if cached and (now - cached[0]) < 30.0:
             return cached[1]
 
         lib = _get_libusb()
@@ -401,18 +415,18 @@ def probe_capt_hardware_status(uri: str) -> dict | None:
                         # Drain any leftover unread reply bytes silently
                         tmp = (ctypes.c_ubyte * 256)()
                         rx = ctypes.c_int(0)
-                        lib.libusb_bulk_transfer(dev, 0x82, tmp, 256, ctypes.byref(rx), 80)
+                        lib.libusb_bulk_transfer(dev, 0x82, tmp, 256, ctypes.byref(rx), 30)
 
                         # Send 4-byte read-only GetExtendedStatus (A8 A0 04 00)
                         cmd = (ctypes.c_ubyte * 4)(0xA8, 0xA0, 0x04, 0x00)
                         tx = ctypes.c_int(0)
-                        rc_w = lib.libusb_bulk_transfer(dev, 0x01, cmd, 4, ctypes.byref(tx), 350)
+                        rc_w = lib.libusb_bulk_transfer(dev, 0x01, cmd, 4, ctypes.byref(tx), 250)
                         resp = bytearray()
                         if rc_w == 0 and tx.value == 4:
                             for _ in range(4):
                                 buf = (ctypes.c_ubyte * 256)()
                                 r = ctypes.c_int(0)
-                                rc_r = lib.libusb_bulk_transfer(dev, 0x82, buf, 256, ctypes.byref(r), 250)
+                                rc_r = lib.libusb_bulk_transfer(dev, 0x82, buf, 256, ctypes.byref(r), 200)
                                 if rc_r == 0 and r.value > 0:
                                     resp.extend(bytes(buf[: r.value]))
                                     if len(resp) >= 4:
@@ -1256,10 +1270,13 @@ def record_printer_diagnostics(printers: list[dict], now: float) -> dict:
 
 
 def build_state_snapshot() -> dict:
+    jobs = list_jobs()
+    if any(j.get("state") in ("processing", "pending") for j in jobs):
+        mark_print_activity()
     return {
         "system": get_system_info(),
         "printers": list_printers(),
-        "jobs": list_jobs(),
+        "jobs": jobs,
     }
 
 

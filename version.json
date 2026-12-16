@@ -1,7 +1,7 @@
 {
-  "version": "13/12/2026-2",
+  "version": "16/12/2026-1",
   "repo": "marion001/AirPrint-Linux-Server",
   "branch": "main",
   "tarball": "https://github.com/marion001/AirPrint-Linux-Server/archive/refs/heads/main.tar.gz",
-  "notes": "Add printer diagnostics for USB connection history, CUPS queue status, recent print failures, CAPT details, and test-page tracking."
+  "notes": "Fix Canon CAPT ReserveUnit 0x8c recovery (ReleaseUnit stale JobID), eliminate libusb probe contention during printing, and harden CUPS USB backend cups#1461 speed patch."
 }

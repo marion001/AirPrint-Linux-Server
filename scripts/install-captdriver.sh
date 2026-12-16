@@ -6,11 +6,14 @@
 set -euo pipefail
 
 FORCE="${FORCE_CAPT_REBUILD:-0}"
+CAPT_PATCH_REV="2026.12.16-1"
+STAMP_FILE="/var/lib/airprint-linux/captdriver.patchver"
 export DEBIAN_FRONTEND=noninteractive
 
 if [[ "${FORCE}" != "1" ]] && [[ -x /usr/lib/cups/filter/rastertocapt ]] && \
+   [[ "$(cat "${STAMP_FILE}" 2>/dev/null || true)" == "${CAPT_PATCH_REV}" ]] && \
    grep -q 'captDarkness' /usr/share/cups/model/captdriver/CanonLBP-2900-3000.ppd 2>/dev/null; then
-  echo "ValdikSS captdriver (val) đã được cài đặt sẵn — bỏ qua biên dịch lại."
+  echo "ValdikSS captdriver (val, patch ${CAPT_PATCH_REV}) đã được cài đặt sẵn — bỏ qua biên dịch lại."
 else
   apt-get install -y git build-essential autoconf automake libcups2-dev libcupsimage2-dev cups-ppdc || \
     apt-get install -y git build-essential autoconf automake libcups2-dev cups-ppdc
@@ -69,8 +72,140 @@ if p.is_file():
 \t\t\t} while (status->page_decoding != pipage);
 \t\t}"""
     if old in s:
-        p.write_text(s.replace(old, new, 1), "utf-8")
+        s = s.replace(old, new, 1)
         print("Patched prn_lbp2900.c with hardware fault & timeout reporting")
+
+    # Patch capt_reserve_unit(): recover from ReserveUnit 0x8c (stale JobID reservation)
+    # by persisting the last JobID in /tmp/capt_last_jobid and issuing CAPT_RELEASE_UNIT
+    # before GoOffline/ClearError/GoOnline, and bound GoOffline wait to 15 polls (1.5s).
+    old_res = """static uint16_t capt_reserve_unit(struct printer_state_s *state)
+{
+\tuint8_t buf[8];
+\tsize_t size = sizeof(buf);
+
+\tcapt_sendrecv(CAPT_RESERVE_UNIT, magicbuf_0, ARRAY_SIZE(magicbuf_0), buf, &size);
+
+\tif (size >= 1 && (buf[0] & 0x80)) {
+\t\tfprintf(stderr, "DEBUG: CAPT: ReserveUnit error flag 0x%02x — clearing and retrying\\n",
+\t\t\tbuf[0]);
+
+\t\t/* Go offline first if not already offline */
+\t\tconst struct capt_status_s *status = lbp2900_get_status(state->ops);
+\t\tif (!FLAG(status, CAPT_FL_OFFLINE)) {
+\t\t\tcapt_sendrecv(CAPT_GO_OFFLINE, lbp3000_job_init, ARRAY_SIZE(lbp3000_job_init), NULL, 0);
+\t\t\tfor (int i = 0; i < 50; i++) {
+\t\t\t\tstatus = lbp2900_get_status(state->ops);
+\t\t\t\tif (FLAG(status, CAPT_FL_OFFLINE))
+\t\t\t\t\tbreak;
+\t\t\t\tusleep(100000);
+\t\t\t}
+\t\t}
+\t\tcapt_sendrecv(CAPT_DISCARD_DATA, NULL, 0, NULL, 0);
+\t\tcapt_sendrecv(CAPT_CLEAR_MIS_PRINT, NULL, 0, NULL, 0);
+\t\tcapt_sendrecv(CAPT_CLEAR_ERROR, NULL, 0, NULL, 0);
+\t\tcapt_sendrecv(CAPT_GO_ONLINE, magicbuf_linux_online, ARRAY_SIZE(magicbuf_linux_online), NULL, 0);
+\t\tlbp2900_wait_ready(state->ops);
+
+\t\t/* Retry */
+\t\tsize = sizeof(buf);
+\t\tcapt_sendrecv(CAPT_RESERVE_UNIT, magicbuf_0, ARRAY_SIZE(magicbuf_0), buf, &size);
+\t\tif (size >= 1 && (buf[0] & 0x80)) {
+\t\t\tfprintf(stderr, "ERROR: CAPT: ReserveUnit failed (0x%02x) after error recovery — aborting\\n",
+\t\t\t\tbuf[0]);
+\t\t\texit(1);
+\t\t}
+\t}
+
+\treturn (size >= 4) ? WORD(buf[2], buf[3]) : 0;
+}"""
+    new_res = """static uint16_t capt_load_last_jobid(void)
+{
+\tFILE *f = fopen("/tmp/capt_last_jobid", "r");
+\tif (!f) return 0;
+\tunsigned id = 0;
+\tif (fscanf(f, "%u", &id) != 1) id = 0;
+\tfclose(f);
+\treturn (uint16_t)(id & 0xFFFFu);
+}
+
+static void capt_save_last_jobid(uint16_t id)
+{
+\tFILE *f = fopen("/tmp/capt_last_jobid", "w");
+\tif (!f) return;
+\tfprintf(f, "%u\\n", (unsigned)id);
+\tfclose(f);
+}
+
+static void capt_try_release_id(uint16_t old_id)
+{
+\tuint8_t jbuf[2] = { LO(old_id), HI(old_id) };
+\tuint8_t rbuf[8];
+\tsize_t rsize = sizeof(rbuf);
+\tcapt_sendrecv(CAPT_GO_OFFLINE, jbuf, sizeof(jbuf), NULL, 0);
+\tcapt_sendrecv(CAPT_RELEASE_UNIT, jbuf, sizeof(jbuf), rbuf, &rsize);
+}
+
+static uint16_t capt_reserve_unit(struct printer_state_s *state)
+{
+\tuint8_t buf[8];
+\tsize_t size = sizeof(buf);
+
+\tcapt_sendrecv(CAPT_RESERVE_UNIT, magicbuf_0, ARRAY_SIZE(magicbuf_0), buf, &size);
+
+\tif (size >= 1 && (buf[0] & 0x80)) {
+\t\tfprintf(stderr, "DEBUG: CAPT: ReserveUnit error flag 0x%02x — releasing stale job & retrying\\n",
+\t\t\tbuf[0]);
+
+\t\t/* Release stale reservation (0x8c) using reported or last persisted JobID */
+\t\tuint16_t reply_id = (size >= 4) ? WORD(buf[2], buf[3]) : 0;
+\t\tuint16_t saved_id = capt_load_last_jobid();
+\t\tcapt_sendrecv(CAPT_DISCARD_DATA, NULL, 0, NULL, 0);
+\t\tcapt_sendrecv(CAPT_CLEAR_MIS_PRINT, NULL, 0, NULL, 0);
+\t\tcapt_sendrecv(CAPT_CLEAR_ERROR, NULL, 0, NULL, 0);
+\t\tif (reply_id != 0)
+\t\t\tcapt_try_release_id(reply_id);
+\t\tif (saved_id != 0 && saved_id != reply_id)
+\t\t\tcapt_try_release_id(saved_id);
+\t\t/* Also try releasing JobID 0/1 if printer was reserved before persistence existed */
+\t\tif (reply_id == 0 && saved_id == 0)
+\t\t\tcapt_try_release_id(0);
+
+\t\t/* Go offline first if not already offline (bounded to 15 polls = 1.5s) */
+\t\tconst struct capt_status_s *status = lbp2900_get_status(state->ops);
+\t\tif (!FLAG(status, CAPT_FL_OFFLINE)) {
+\t\t\tcapt_sendrecv(CAPT_GO_OFFLINE, lbp3000_job_init, ARRAY_SIZE(lbp3000_job_init), NULL, 0);
+\t\t\tfor (int i = 0; i < 15; i++) {
+\t\t\t\tstatus = lbp2900_get_status(state->ops);
+\t\t\t\tif (FLAG(status, CAPT_FL_OFFLINE))
+\t\t\t\t\tbreak;
+\t\t\t\tusleep(100000);
+\t\t\t}
+\t\t}
+\t\tcapt_sendrecv(CAPT_DISCARD_DATA, NULL, 0, NULL, 0);
+\t\tcapt_sendrecv(CAPT_CLEAR_MIS_PRINT, NULL, 0, NULL, 0);
+\t\tcapt_sendrecv(CAPT_CLEAR_ERROR, NULL, 0, NULL, 0);
+\t\tcapt_sendrecv(CAPT_GO_ONLINE, magicbuf_linux_online, ARRAY_SIZE(magicbuf_linux_online), NULL, 0);
+\t\tlbp2900_wait_ready(state->ops);
+
+\t\t/* Retry */
+\t\tsize = sizeof(buf);
+\t\tcapt_sendrecv(CAPT_RESERVE_UNIT, magicbuf_0, ARRAY_SIZE(magicbuf_0), buf, &size);
+\t\tif (size >= 1 && (buf[0] & 0x80)) {
+\t\t\tfprintf(stderr, "STATE: +other-error\\nERROR: CAPT: ReserveUnit failed (0x%02x) after error recovery — power-cycle printer or Reset USB\\n",
+\t\t\t\tbuf[0]);
+\t\t\texit(1);
+\t\t}
+\t}
+
+\tuint16_t jid = (size >= 4) ? WORD(buf[2], buf[3]) : 0;
+\tif (jid != 0)
+\t\tcapt_save_last_jobid(jid);
+\treturn jid;
+}"""
+    if old_res in s:
+        s = s.replace(old_res, new_res, 1)
+        print("Patched prn_lbp2900.c with ReserveUnit 0x8c ReleaseUnit recovery")
+    p.write_text(s, "utf-8")
 PYEOF
   autoreconf -fi
   ./configure --prefix=/usr
@@ -78,25 +213,26 @@ PYEOF
   make ppd || true
   install -Dm755 src/rastertocapt /usr/lib/cups/filter/rastertocapt
 
-  mkdir -p /usr/share/cups/model/captdriver
+  mkdir -p /usr/share/cups/model/captdriver /var/lib/airprint-linux
   rm -f /usr/share/cups/model/captdriver/*.ppd
   find . -type f -name '*.ppd' -exec cp -f {} /usr/share/cups/model/captdriver/ \;
   find src -type f -name '*.drv' -exec ppdc -d /usr/share/cups/model/captdriver {} \; 2>/dev/null || true
-  echo "Đã biên dịch & cài đặt ValdikSS captdriver (val) thành công!"
+  echo "${CAPT_PATCH_REV}" > "${STAMP_FILE}"
+  echo "Đã biên dịch & cài đặt ValdikSS captdriver (val, patch ${CAPT_PATCH_REV}) thành công!"
 fi
 
 # Patch CUPS USB backend if installed CUPS < 2.4.17 (fixes OpenPrinting/cups#1461 DRAIN_OUTPUT stall)
 CUPS_VER="$(dpkg-query -W -f='${Version}' cups 2>/dev/null | cut -d- -f1 || true)"
 if [[ -n "${CUPS_VER}" ]] && dpkg --compare-versions "${CUPS_VER}" lt "2.4.17" && [[ ! -f /usr/lib/cups/backend/usb.orig ]]; then
   echo "Phát hiện CUPS ${CUPS_VER} (< 2.4.17): đang biên dịch bản vá chống race condition CUPS USB backend (cups#1461)..."
-  apt-get install -y curl pkg-config libusb-1.0-0-dev zlib1g-dev patch || true
+  apt-get install -y curl pkg-config libusb-1.0-0-dev zlib1g-dev libgnutls28-dev patch || true
   TMP_USB="$(mktemp -d)"
   (
     cd "${TMP_USB}"
     if curl -fsSL "https://github.com/OpenPrinting/cups/archive/refs/tags/v${CUPS_VER}.tar.gz" | tar -xz && \
        cd "cups-${CUPS_VER}" && \
        curl -fsSL "https://github.com/OpenPrinting/cups/commit/ca92bf7fcf18e6e055c63ff701934b5d74b5d80d.patch" -o anti-race.patch && \
-       patch -p1 -i anti-race.patch && \
+       (patch -p1 -i anti-race.patch || patch -p1 --fuzz=3 -i anti-race.patch) && \
        ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --with-tls=no --enable-libusb --disable-gssapi --disable-dbus && \
        make -C cups -j"$(nproc)" && \
        make -C backend usb -j"$(nproc)"; then

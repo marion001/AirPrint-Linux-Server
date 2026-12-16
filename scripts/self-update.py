@@ -222,6 +222,17 @@ def apply_update_locked(active: Path, force: bool, restart: bool) -> dict:
 
         message = f"Updated AirPrint-Linux-Server to {new_ver}."
         if restart and Path("/run/systemd/system").is_dir():
+            # If Canon CAPT driver is installed, schedule background captdriver/CUPS USB patch refresh
+            capt_script = active / "scripts" / "install-captdriver.sh"
+            if capt_script.is_file() and Path("/usr/lib/cups/filter/rastertocapt").is_file():
+                try:
+                    subprocess.run(
+                        ["systemd-run", "--on-active=5s", "--collect", "/bin/bash", str(capt_script)],
+                        check=True, capture_output=True, timeout=10,
+                    )
+                    message += " CAPT driver & CUPS USB patch check scheduled."
+                except (OSError, subprocess.SubprocessError) as exc:
+                    warnings.append(f"Could not schedule CAPT driver refresh: {exc}")
             try:
                 subprocess.run(
                     ["systemd-run", "--on-active=2s", "--collect", "systemctl", "restart", "airprint-webui"],
