@@ -7,7 +7,7 @@ Biến mọi bo mạch **Armbian** (TV Box Amlogic S905W/S905X/S905X3, Rockchip 
 Tích hợp trọn bộ **CUPS + Avahi AirPrint/mDNS**, **tự động nhận máy in USB Plug-and-Play (`udev`)**, **Quét tài liệu SANE + AirScan (`eSCL`) + Photocopy 1 chạm**, **kho driver mã nguồn mở đa hãng** (Canon CAPT, HP `foo2zjs`/`hpijs`, Brother `brlaser`, Samsung/Xerox `SpliX`, Epson `ESC/P-R`, `Gutenprint`, Brother `P-Touch`/`QL`, `DYMO`, `IPP Everywhere`, `Raw Queue`), **giao diện Web `Obsidian Cyber Glass` song ngữ Anh / Việt (mặc định tiếng Anh)** siêu nhẹ trên cổng `:8088` và tùy chọn **cầu nối USB Printer Gadget (`g_printer`)** cho phép **vừa in không dây Wi-Fi/AirPrint vừa cắm cáp USB in trực tiếp từ PC**.
 
 - **Phát triển & tùy biến:** [Vũ Tuyển](https://www.facebook.com/TWFyaW9uMDAx)
-- **Phiên bản:** `16/12/2026-1`
+- **Phiên bản:** `16/12/2026-2`
 - **Giấy phép:** GNU GPL-3.0-or-later ([LICENSE](LICENSE))
 - **Phiên bản vi điều khiển siêu gọn trên ESP32-S3 N16R8 (không cần Linux):** https://github.com/marion001/ESP32s3_N16R8-AirPrint
 

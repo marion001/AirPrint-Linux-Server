@@ -6,7 +6,7 @@
 set -euo pipefail
 
 FORCE="${FORCE_CAPT_REBUILD:-0}"
-CAPT_PATCH_REV="2026.12.16-1"
+CAPT_PATCH_REV="2026.12.16-2"
 STAMP_FILE="/var/lib/airprint-linux/captdriver.patchver"
 export DEBIAN_FRONTEND=noninteractive
 
@@ -208,7 +208,7 @@ static uint16_t capt_reserve_unit(struct printer_state_s *state)
     p.write_text(s, "utf-8")
 PYEOF
   autoreconf -fi
-  ./configure --prefix=/usr
+  CFLAGS="-O3 -pipe" ./configure --prefix=/usr
   make -j"$(nproc)"
   make ppd || true
   install -Dm755 src/rastertocapt /usr/lib/cups/filter/rastertocapt

@@ -1225,6 +1225,7 @@ _STATE_TRIGGER = threading.Event()
 _STATE_VERSION = 0
 _STATE_JSON_BYTES = b""
 _STATE_CORE_SIG = ""
+_SSE_CLIENTS = 0  # guarded by _STATE_COND
 _PRINTER_DIAGNOSTICS: dict[str, dict] = {}  # guarded by _STATE_COND
 
 
@@ -1328,7 +1329,11 @@ def state_poller_loop() -> None:
                 last_full_push = now
         except Exception:
             pass
-        _STATE_TRIGGER.wait(timeout=2.5)
+        # Poll quickly (2.5s) while a browser tab is open; slow down (15s) when idle
+        # so ARM SBCs (e.g. TX3-Mini) dedicate maximum CPU to CUPS & rastertocapt.
+        with _STATE_COND:
+            interval = 2.5 if _SSE_CLIENTS > 0 else 15.0
+        _STATE_TRIGGER.wait(timeout=interval)
         _STATE_TRIGGER.clear()
 
 
@@ -2268,12 +2273,16 @@ class AirPrintHandler(BaseHTTPRequestHandler):
         self.send_json({"error": "Invalid auth action"}, 400)
 
     def handle_sse_events(self) -> None:
+        global _SSE_CLIENTS
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream; charset=utf-8")
         self.send_header("Cache-Control", "no-cache, no-transform")
         self.send_header("Connection", "keep-alive")
         self.send_header("X-Accel-Buffering", "no")
         self.end_headers()
+        with _STATE_COND:
+            _SSE_CLIENTS += 1
+        trigger_state_refresh()
         try:
             initial = get_cached_state_bytes(force_refresh=False)
             with _STATE_COND:
@@ -2294,6 +2303,9 @@ class AirPrintHandler(BaseHTTPRequestHandler):
                 self.wfile.flush()
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
             return
+        finally:
+            with _STATE_COND:
+                _SSE_CLIENTS = max(0, _SSE_CLIENTS - 1)
 
     def handle_escl_create_job(self) -> None:
         length = int(self.headers.get("Content-Length", "0"))
@@ -2488,6 +2500,39 @@ class AirPrintHandler(BaseHTTPRequestHandler):
             cmd += ["-o", "ColorModel=Gray", "-o", "print-color-mode=monochrome"]
         elif color_mode == "color":
             cmd += ["-o", "ColorModel=RGB", "-o", "print-color-mode=color"]
+
+        # Fast image prescaling + direct PDF export via Pillow (bypasses heavy CUPS imagetopdf
+        # & shrinks 12MP+ smartphone photos to 300 dpi A4 max before Ghostscript/Poppler).
+        if ext in (".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff"):
+            try:
+                from PIL import Image, ImageOps
+                img = Image.open(io.BytesIO(file_bytes))
+                img = ImageOps.exif_transpose(img)
+                max_dim = 2480
+                if max(img.size) > max_dim:
+                    img.thumbnail((max_dim, max_dim), Image.Resampling.LANCZOS)
+                if color_mode == "mono":
+                    if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
+                        bg = Image.new("RGB", img.size, (255, 255, 255))
+                        rgba = img.convert("RGBA")
+                        bg.paste(rgba, mask=rgba.split()[3])
+                        img = bg.convert("L")
+                    else:
+                        img = img.convert("L")
+                elif img.mode != "RGB":
+                    if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
+                        bg = Image.new("RGB", img.size, (255, 255, 255))
+                        rgba = img.convert("RGBA")
+                        bg.paste(rgba, mask=rgba.split()[3])
+                        img = bg
+                    else:
+                        img = img.convert("RGB")
+                pdf_buf = io.BytesIO()
+                img.save(pdf_buf, format="PDF", resolution=300.0)
+                file_bytes = pdf_buf.getvalue()
+                ext = ".pdf"
+            except Exception:
+                pass
 
         tmp_path = None
         try:

@@ -1,7 +1,7 @@
 {
-  "version": "16/12/2026-1",
+  "version": "16/12/2026-2",
   "repo": "marion001/AirPrint-Linux-Server",
   "branch": "main",
   "tarball": "https://github.com/marion001/AirPrint-Linux-Server/archive/refs/heads/main.tar.gz",
-  "notes": "Fix Canon CAPT ReserveUnit 0x8c recovery (ReleaseUnit stale JobID), eliminate libusb probe contention during printing, and harden CUPS USB backend cups#1461 speed patch."
+  "notes": "Fix Canon CAPT ReserveUnit 0x8c recovery, eliminate libusb contention, compile captdriver with -O3, optimize SSE poller for ARM SBCs, add fast Pillow image prescaling, and harden CUPS USB cups#1461 speed patch."
 }
